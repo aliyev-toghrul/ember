@@ -19,6 +19,7 @@ LOCAL = ROOT / '.tooling'
 CONFIG = LOCAL / 'developer.json'
 SERIAL = 'emulator-5580'
 IMAGE = 'system-images;android-35;default;x86_64'
+OWNER_PROPERTY = 'ro.boot.ember.owner'
 
 
 def fail(message):
@@ -44,7 +45,8 @@ def validate_sdk(path):
 
 
 def properties(path):
-    return dict(line.split('=', 1) for line in path.read_text().splitlines() if '=' in line and not line.startswith('#'))
+    return {key.strip(): value.strip() for line in path.read_text().splitlines()
+            if '=' in line and not line.lstrip().startswith('#') for key, value in [line.split('=', 1)]}
 
 
 def config():
@@ -118,7 +120,11 @@ def lock(path, blocking=True):
 
 def adb(c, *args, transport=None):
     target = ['-t', str(transport)] if transport else ['-s', SERIAL]
-    return subprocess.check_output([c['adb'], *target, *args], text=True, stderr=subprocess.DEVNULL, timeout=20).strip()
+    try:
+        return subprocess.check_output([c['adb'], *target, *args], text=True, stderr=subprocess.PIPE, timeout=20).strip()
+    except subprocess.CalledProcessError as error:
+        print(f'ADB {target} {args} failed ({error.returncode}): {error.stderr.strip()}', file=sys.stderr)
+        raise
 
 
 def require_owner(c, lease, transport=None):
@@ -130,12 +136,23 @@ def require_owner(c, lease, transport=None):
     if ticks(lease['pid']) != lease['ticks'] or ticks(lease['child']) != lease['child_ticks']:
         fail('Emulator ownership is stale; no adb mutation performed. Stop/restart through its owning checkout.')
     name = adb(c, 'emu', 'avd', 'name', transport=transport).splitlines()[0]
-    if name != c['name'] or not lease.get('ready') or adb(c, 'shell', 'getprop', 'qemu.ember.owner', transport=transport) != lease['token']:
+    if name != c['name'] or not lease.get('ready') or adb(c, 'shell', 'getprop', OWNER_PROPERTY, transport=transport) != lease['token']:
         fail('Unexpected emulator target/session. No install, launch or stop performed.')
 
 
+def transport_id(c):
+    rows = [line.split() for line in adb(c, 'devices', '-l').splitlines()]
+    selected = [row for row in rows if row and row[0] == SERIAL]
+    if len(selected) != 1 or len(selected[0]) < 2 or selected[0][1] != 'device':
+        fail(f'{SERIAL} is missing, offline or ambiguous; no adb mutation performed.')
+    ids = [field.partition(':')[2] for field in selected[0][2:] if field.startswith('transport_id:')]
+    if len(ids) != 1 or not ids[0].isdecimal() or int(ids[0]) <= 0:
+        fail(f'{SERIAL} has no unique valid ADB transport ID; no adb mutation performed.')
+    return int(ids[0])
+
+
 def guarded_shell(c, transport, token, command, stdin=None):
-    guard = f'[ "$(getprop qemu.ember.owner)" = {shlex.quote(token)} ] || {{ echo "Unexpected emulator session" >&2; exit 126; }}; '
+    guard = f'[ "$(getprop {OWNER_PROPERTY})" = {shlex.quote(token)} ] || {{ echo "Unexpected emulator session" >&2; exit 126; }}; '
     run([c['adb'], '-t', str(transport), 'shell', '-T', guard + command], stdin=stdin)
 
 
@@ -169,8 +186,10 @@ def start(c):
                 if probe.connect_ex(('127.0.0.1', 5581)) == 0:
                     fail('Port5581 is already occupied. No emulator is adopted or stopped.')
             token = uuid.uuid4().hex
+            # init imports androidboot.* as read-only ro.boot.*; qemu-props cannot
+            # set arbitrary vendor.qemu.* names under this API35 image's SELinux policy.
             proc = subprocess.Popen([c['sdk'] + '/emulator/emulator', '-avd', c['name'], '-port', '5580', '-memory', '2560',
-                                     '-prop', 'qemu.ember.owner=' + token, '-cores', '2', '-gpu', 'software', '-no-snapshot', '-no-boot-anim'], env=environment(c))
+                                     '-append-userspace-opt', 'androidboot.ember.owner=' + token, '-cores', '2', '-gpu', 'software', '-no-snapshot', '-no-boot-anim'], env=environment(c))
             lease = dict(root=str(ROOT), avd_home=c['avd_home'], name=c['name'], token=token,
                          pid=os.getpid(), ticks=ticks(os.getpid()), child=proc.pid, child_ticks=ticks(proc.pid), ready=False)
             (g / 'ember-emulator.json').write_text(json.dumps(lease))
@@ -183,8 +202,10 @@ def start(c):
                         with lock(g / 'ember-emulator-control.lock'):
                             if adb(c, 'emu', 'avd', 'name').splitlines()[0] != c['name']:
                                 fail('Unexpected emulator appeared during boot.')
-                            if adb(c, 'shell', 'getprop', 'qemu.ember.owner') != token:
-                                fail('Unable to establish emulator session ownership.')
+                            owner = adb(c, 'shell', 'getprop', OWNER_PROPERTY)
+                            if owner != token:
+                                fail(f'Unable to establish emulator session ownership: {SERIAL}/{c["name"]} '
+                                     f'{OWNER_PROPERTY}: expected launch nonce ({len(token)} characters), observed {owner!r}.')
                             lease['ready'] = True
                             (g / 'ember-emulator.json').write_text(json.dumps(lease))
                         print('Boot verified; checkout-owned emulator ready.', flush=True)
@@ -232,7 +253,7 @@ def main():
                 fail('No managed emulator session. Run ember-emulator start from this checkout; existing devices are never adopted.')
             lease = json.loads(path.read_text())
             # Pin one ADB transport; the guest-side guard also rejects ID reuse after a server restart.
-            transport = int(adb(c, 'get-transport-id'))
+            transport = transport_id(c)
             require_owner(c, lease, transport)
             if command == 'stop':
                 # pidfd cannot be redirected to a replacement process if the original PID exits/recycles.
@@ -248,7 +269,7 @@ def main():
                     if not apk.exists():
                         fail('Build this worktree first: ./gradlew assembleDebug --offline --no-daemon --max-workers=1')
                     with apk.open('rb') as stream:
-                        guarded_shell(c, transport, lease['token'], f'cmd package install -r -S {apk.stat().st_size} -', stdin=stream)
+                        guarded_shell(c, transport, lease['token'], f'cmd package install -r -S {apk.stat().st_size}', stdin=stream)
                 else:
                     guarded_shell(c, transport, lease['token'], 'am start -n dev.toghrul.ember/.MainActivity')
 
@@ -256,12 +277,19 @@ def main():
         fail('Usage: ember-emulator {check|start|install|launch|stop}')
 
 
-if __name__ == '__main__':
+def cli():
     try:
         main()
     except KeyboardInterrupt:
         print('Ember: managed emulator stopped.', file=sys.stderr)
         sys.exit(130)
-    except (RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError) as e:
+    except subprocess.CalledProcessError as e:
+        print(f'Ember: {e}', file=sys.stderr)
+        sys.exit(e.returncode)
+    except (RuntimeError, subprocess.TimeoutExpired, OSError, ValueError) as e:
         print(f'Ember: {e}', file=sys.stderr)
         sys.exit(1)
+
+
+if __name__ == '__main__':
+    cli()
