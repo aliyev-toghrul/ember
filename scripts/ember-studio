@@ -2,8 +2,10 @@
 set -euo pipefail
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-export ANDROID_HOME="$project_dir/.tooling/android-sdk"
+export ANDROID_HOME="$(python3 "$project_dir/scripts/ember-dev.py" sdk)"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_AVD_HOME="$project_dir/.tooling/avd"
+export ANDROID_EMULATOR_HOME="$project_dir/.tooling/emulator-home"
 profile="$project_dir/.tooling/studio"
 mkdir -p "$profile"
 if [[ -x /opt/android-studio/bin/studio.sh ]]; then

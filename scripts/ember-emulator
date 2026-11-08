@@ -1,27 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
-project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-export ANDROID_HOME="$project_dir/.tooling/android-sdk"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export ANDROID_AVD_HOME="$project_dir/.tooling/avd"
-export ANDROID_EMULATOR_HOME="$project_dir/.tooling/emulator-home"
-ensure_selected() {
-  local name
-  name=$(adb -s emulator-5580 emu avd name | tr -d '\r' | head -n 1)
-  [[ "$name" == Ember_Pixel_5_API_35 ]] || { printf '%s\n' 'The selected AVD is not running on emulator-5580.' >&2; exit 1; }
-}
-# Selected emulator only. Do not install to an implicit/physical device.
-case "${1:-start}" in
-  start)
-    available_kb=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
-    if (( available_kb < 3145728 )); then
-      printf '%s\n' 'Ember API35 requires at least 3 GiB available RAM. Finish IDE indexing/Gradle work first.' >&2
-      exit 1
-    fi
-    exec "$ANDROID_HOME/emulator/emulator" -avd Ember_Pixel_5_API_35 -port 5580 -memory 2560 -cores 2 -gpu software -no-snapshot -no-boot-anim ;;
-  check) exec "$ANDROID_HOME/emulator/emulator" -accel-check ;;
-  install) ensure_selected; adb -s emulator-5580 install -r "$project_dir/app/build/outputs/apk/debug/app-debug.apk" ;;
-  launch) ensure_selected; adb -s emulator-5580 shell am start -n dev.toghrul.ember/.MainActivity ;;
-  stop) ensure_selected; adb -s emulator-5580 emu kill ;;
-  *) printf '%s\n' 'Usage: scripts/ember-emulator {start|check|install|launch|stop}' >&2; exit 2 ;;
-esac
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/ember-dev.py" "$@"
