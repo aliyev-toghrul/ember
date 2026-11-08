@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+export ANDROID_HOME="$project_dir/.tooling/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+# Keep IDE indexing separate from emulator boot and heavy Gradle work.
+if command -v android-studio >/dev/null; then exec android-studio "$project_dir" "$@"; fi
+if [[ -x /opt/android-studio/bin/studio.sh ]]; then exec /opt/android-studio/bin/studio.sh "$project_dir" "$@"; fi
+printf '%s\n' 'Android Studio is not installed yet. See docs/workflow/visual-development.md.' >&2
+exit 1
