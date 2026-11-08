@@ -45,7 +45,8 @@ jobs:
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --max-workers=1
+        # Unit-test Kotlin compilation exhausted the laptop-oriented 384MiB metaspace cap on a clean runner.
+        run: ./gradlew testDebugUnitTest --no-daemon --max-workers=1 "-Dorg.gradle.jvmargs=-Xmx640m -XX:MaxMetaspaceSize=768m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
       - name: Android lint
         run: ./gradlew lintDebug --no-daemon --max-workers=1
       - name: Assemble CI debug APK
