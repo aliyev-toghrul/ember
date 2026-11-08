@@ -4,12 +4,12 @@ Build/toolchain and the already verified main-checkout visuals are recorded in [
 
 ## One setup path, including linked worktrees
 
-Use unused branch/directory names. Until the follow-up branch is integrated, base new worktrees on it:
+The worktree repair is integrated into main. Use unused branch/directory names and base new worktrees on main:
 
 ```bash
 cd /home/jowker/Projects/ember
 git fetch origin
-git worktree add ../ember-worktrees/next-session -b infra/next-session origin/infra/worktree-ownership
+git worktree add ../ember-worktrees/next-session -b infra/next-session origin/main
 cd ../ember-worktrees/next-session
 ./scripts/ember-setup --sdk /home/jowker/Projects/ember/.tooling/android-sdk
 ./scripts/ember-emulator check
@@ -20,6 +20,18 @@ cd ../ember-worktrees/next-session
 Missing prerequisites produce a path-specific error. Supply the complete existing SDK; this command does not download tooling. Do not copy another checkout's `.tooling/developer.json`, AVD, tokens or IDE profile. If a checkout moves, rerun setup. A name/path conflict is reported for inspection, never force-overwritten or wiped.
 
 The default discovery order without `--sdk` is prior setup, literal sdk.dir in local.properties, then the primary checkout's SDK via Git's common directory. Explicit `--sdk` is recommended for reproducible instructions.
+
+## First use from the main checkout
+
+The pre-integration main checkout has a legacy AVD but no `developer.json` for these helpers. Register main once using the already installed SDK, then open Studio:
+
+```bash
+cd /home/jowker/Projects/ember
+./scripts/ember-setup --sdk /home/jowker/Projects/ember/.tooling/android-sdk
+./scripts/ember-studio
+```
+
+Registration creates a separate checkout-derived AVD without overwriting the legacy AVD or copying the linked worktree's data. It downloads nothing. It was not rerun as part of integration. For emulator use, finish Studio indexing/building before the foreground start and the install/launch commands below.
 
 ## Studio and isolated build state
 

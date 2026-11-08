@@ -12,7 +12,7 @@ YouTube Music integration excluded; user starts external playlists manually. Usa
 
 - Studio Rabbit2 installed, project imported with Java17; actual Today/Focus Compose Preview rendered; Interactive Preview click/dialog transition verified. Keyboard text entry in Preview remains unverified. [Visual instructions](workflow/visual-development.md).
 - Pixel5/default Android35 x86_64 emulator booted with verified KVM; actual app installed/launched; Today/Progress/Recall and real focus start/pause/resume verified using synthetic Demo task. Emulator stopped afterwards; physical phone never targeted.
-- Private repository [aliyev-toghrul/ember](https://github.com/aliyev-toghrul/ember), reviewed baseline and small infrastructure commits; linked worktree under ../ember-worktrees/infra-review on infra/worktree-ownership (main remains at3085a47). [Branch/recovery/signing instructions](workflow/version-control.md).
+- Private repository [aliyev-toghrul/ember](https://github.com/aliyev-toghrul/ember), reviewed baseline and small infrastructure commits; reviewed infra/worktree-ownership history fast-forwarded into main through74bebf3; the linked worktree under ../ember-worktrees/infra-review and both checkouts' AVD data are preserved. [Branch/recovery/signing instructions](workflow/version-control.md).
 - Actual GitHub CI run [42487488831](https://github.com/aliyev-toghrul/ember/actions/runs/42487488831) passed tests/lint/debug assembly atad6c2d3.3-day debug APK retention confirmed; downloaded CI APK signature verified and differs from the locally installed-update APK certificate. CI does not receive the local signing key. No unverified feature release tag created.
 
 ## Linked-worktree repair — 2026-11-08
@@ -23,7 +23,13 @@ The prior gray-window attempt failed ownership after Android had already booted:
 
 A guest System UI timeout dialog appeared during the first app capture; choosing Wait allowed the real UI to render and respond. This is a recorded startup limitation, not proof of smooth cold boots. No host graphics/compositor changes were made. The owned emulator was stopped after verification; lease/token cleanup and empty adb devices output were confirmed. AVD data was retained.
 
-Repair code commit `e028486` passed [CI run42504282493](https://github.com/aliyev-toghrul/ember/actions/runs/42504282493): helper checks, Android unit tests, lint, debug assembly and APK artifact upload. The branch is committed/pushed; main is not merged. Subsequent evidence-only documentation is excluded from CI by the existing workflow.
+Repair code commit `e028486` passed [CI run42504282493](https://github.com/aliyev-toghrul/ember/actions/runs/42504282493): helper checks, Android unit tests, lint, debug assembly and APK artifact upload. Companion accepted this repair within its documented limitations. Main was fast-forwarded from3085a47 through reviewed HEAD74bebf3, without rewriting history; the linked branch/worktree remains available. Integration adds documentation only after that reviewed HEAD. [Main CI](https://github.com/aliyev-toghrul/ember/actions/workflows/android.yml?query=branch%3Amain) is checked separately for the pushed integration commit; branch CI alone does not establish the main result.
+
+## Main integration and local launch — 2026-11-08
+
+Fetched origin and confirmed main/origin/main at3085a47 and local/remote reviewed branch at74bebf3, with both worktrees clean and no other active Ember builder/helper. Main was an ancestor, so `git merge --ff-only refs/heads/infra/worktree-ownership` succeeded. On main, all14 helper regressions and shell syntax checks passed. Production source and Room schemas are unchanged. Emulator verification was not repeated; the initial System UI timeout and unverified repeated cold-boot smoothness above remain limitations.
+
+Main still has its original legacy AVD and no ignored developer.json for the new helper. Before first use of these helpers in main, run `./scripts/ember-setup --sdk /home/jowker/Projects/ember/.tooling/android-sdk`. This reuses installed tooling and prepares a separately named main-checkout AVD; it does not adopt, overwrite or wipe the legacy AVD or the verified linked-worktree AVD. Setup was not rerun during integration. Then open `./scripts/ember-studio`. For emulator use, finish any Studio indexing/build first, build this checkout, and keep `./scripts/ember-emulator start` in the foreground; wait for the verified-ready message before install/launch from another main-checkout terminal. [Exact workflow](workflow/visual-development.md).
 
 ## Verification and limitations
 
