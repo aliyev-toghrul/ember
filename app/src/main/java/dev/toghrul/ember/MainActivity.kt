@@ -1,0 +1,212 @@
+package dev.toghrul.ember
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.toghrul.ember.data.*
+import dev.toghrul.ember.domain.*
+import dev.toghrul.ember.ui.*
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    var launchIntent by mutableStateOf<Intent?>(null)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        launchIntent = intent
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        setContent { EmberTheme { EmberApp(activity = this) } }
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); launchIntent = intent }
+}
+
+@Composable
+fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val message by model.message.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var tab by rememberSaveable { mutableStateOf("dashboard") }
+    var screen by rememberSaveable { mutableStateOf("root") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var sessionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var workOriginPrompt by rememberSaveable { mutableStateOf<String?>(null) }
+    var workTrail by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var workBack by rememberSaveable { mutableStateOf("root") }
+    var promptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var recallBack by rememberSaveable { mutableStateOf("root") }
+    var previousScreen by rememberSaveable { mutableStateOf("root") }
+    var editorBack by rememberSaveable { mutableStateOf("root") }
+    var focusBack by rememberSaveable { mutableStateOf("root") }
+    var notebookBack by rememberSaveable { mutableStateOf("detail") }
+    var conflictId by remember { mutableStateOf<String?>(null) }
+    val saved = rememberSaveableStateHolder()
+    val snackbar = remember { SnackbarHostState() }
+    val selected = state.tasks.firstOrNull { it.id == selectedId }
+    val active = state.sessions.firstOrNull { it.activeSlot != null }
+    val stripSession = active ?: state.sessions.firstOrNull { it.status == SessionStatus.FINISHED && !it.reviewed }
+    var now by remember { mutableStateOf(androidClock(context)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(active?.id, active?.status, lifecycle) {
+        now = androidClock(context)
+        if(active?.status == SessionStatus.RUNNING) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while(true) { now = androidClock(context); delay(1000) }
+        }
+    }
+    LaunchedEffect(screen, active?.id) {
+        if(screen == "focus" && sessionId == null && active != null) sessionId = active.id
+    }
+    LaunchedEffect(active?.id, active?.generation, now.elapsedMs) {
+        if(active?.status == SessionStatus.RUNNING && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume() }
+    val requestAlerts = rememberAlertPermissionRequest { model.resume() }
+    LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); model.clearMessage() } }
+    fun back() {
+        if(screen == "work" && workTrail.isNotEmpty()) { sessionId = workTrail.last(); workTrail = workTrail.dropLast(1); return }
+        if(screen == "work" && workBack == "recallPractice") promptId = workOriginPrompt
+        if(screen == "workEditor") saved.removeState("workEditor:$sessionId:$promptId")
+        screen = when(screen) { "editor" -> editorBack; "detail" -> previousScreen; "focus" -> focusBack; "notebook" -> notebookBack; "prepare" -> "root"; "work" -> workBack; "workEditor" -> "work"; "recallEdit" -> recallBack; "recallPractice" -> "root"; else -> "root" } }
+    BackHandler(enabled = screen != "root" && screen != "focus") { back() }
+    fun openTask(id: String) { if(screen != "detail") previousScreen = screen; selectedId = id; screen = "detail" }
+    fun openSession(id: String) { if(screen != "focus") focusBack = screen; sessionId = id; screen = "focus" }
+    fun openWork(id: String) {
+        if(screen == "work") sessionId?.let { workTrail = workTrail + it }
+        else { workTrail = emptyList(); workBack = screen; workOriginPrompt = if(screen == "recallPractice") promptId else null }
+        sessionId = id; screen = "work"
+    }
+    fun prepare(id: String) { selectedId = id; screen = "prepare" }
+    fun start(task: TaskRecord, isBreak: Boolean = false, milestoneId: String? = null, firstStep: String? = null, expectedResult: String? = null) {
+        if(!isBreak) requestAlerts()
+        val minutes = state.preferences.firstOrNull { it.taskId == task.id }?.focusMinutes ?: DEFAULT_FOCUS_MINUTES
+        model.session(if(isBreak) SessionCommand.StartBreak(task.id) else SessionCommand.Start(task.id,minutes,milestoneId,firstStep,expectedResult)) { result ->
+            when(result) {
+                is CommandResult.Conflict -> conflictId = result.activeId
+                CommandResult.Applied -> { if(screen == "prepare") saved.removeState("prepare:${task.id}"); if(screen != "focus") focusBack = if(screen == "prepare") "root" else screen; sessionId = null; screen = "focus" }
+                CommandResult.Ignored -> Unit
+                is CommandResult.Failed -> Unit
+            }
+        }
+    }
+    val incoming = activity?.launchIntent
+    LaunchedEffect(incoming, state.loading) {
+        if(incoming != null && !state.loading) {
+            activity.launchIntent = null
+            val request = consumeEmberLaunch(incoming) ?: return@LaunchedEffect
+            val revision = request.revision
+            val taskId = request.taskId
+            val requestedSession = request.sessionId
+            if(revision != null && taskId != null) {
+                model.session(SessionCommand.StartReminder(taskId,revision,request.day.orEmpty())) { result ->
+                    when(result) {
+                        is CommandResult.Conflict -> { openSession(result.activeId) }
+                        CommandResult.Applied -> { sessionId = null; focusBack = "root"; screen = "focus" }
+                        CommandResult.Ignored -> { if(state.tasks.any { it.id == taskId }) openTask(taskId) }
+                        is CommandResult.Failed -> Unit
+                    }
+                }
+            } else if(requestedSession != null && state.sessions.any { it.id == requestedSession }) openSession(requestedSession)
+            else if(taskId != null && state.tasks.any { it.id == taskId }) openTask(taskId)
+        }
+    }
+    Scaffold(containerColor = EmberColors.Background, contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
+            if(screen == "root") NavigationBar(containerColor = EmberColors.Background, tonalElevation = 0.dp) {
+                NavigationBarItem(selected = tab == "dashboard", onClick = { tab = "dashboard" }, icon = { Icon(Icons.Default.Home,null) }, label = { Text("Today") })
+                NavigationBarItem(selected = tab == "progress", onClick = { tab = "progress" }, icon = { BarMark() }, label = { Text("Progress") })
+                NavigationBarItem(selected = tab == "recall", onClick = { tab = "recall" }, icon = { Text("?") }, label = { Text("Recall") })
+            }
+        }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            val key = when(screen) { "root" -> "root:$tab"; "focus" -> focusRouteKey(sessionId,state.sessions); "work", "workEditor", "recallEdit" -> "$screen:$sessionId:$promptId"; "recallPractice" -> "$screen:$promptId"; else -> "$screen:${selectedId.orEmpty()}" }
+            saved.SaveableStateProvider(key) {
+                when(screen) {
+                    "prepare" -> if(selected != null) PrepareFocus(selected,state,::back) { first, expected, milestone -> start(selected, milestoneId = milestone, firstStep = first, expectedResult = expected) }
+                    "work", "workEditor" -> {
+                        val session = state.sessions.firstOrNull { it.id == sessionId }
+                        if(session != null) {
+                            if(screen == "workEditor") WorkEditor(session,state,model,message,::back) { saved.removeState(key); screen = "work" }
+                            else WorkDetail(session,state,model,::back,{ screen = "workEditor" },{ promptId = null; recallBack = "work"; screen = "recallEdit" },::openWork)
+                        } else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Record no longer available · Back to Today") }
+                    }
+                    "recallEdit" -> {
+                        val prompt = state.growth.prompts.firstOrNull { it.id == promptId }
+                        val source = state.sessions.firstOrNull { it.id == (prompt?.sourceSessionId ?: sessionId) }
+                        if(source != null && (promptId == null || prompt != null)) RecallEditor(source,prompt,state,model,message,::back) { id -> saved.removeState(key); promptId = id; tab = "recall"; screen = "recallPractice" }
+                        else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Source no longer available · Back to Today") }
+                    }
+                    "recallPractice" -> {
+                        val prompt = state.growth.prompts.firstOrNull { it.id == promptId }
+                        if(prompt != null) RecallPractice(prompt,state,model,message,{ saved.removeState(key); tab = "recall"; screen = "root" },{ recallBack = "recallPractice"; screen = "recallEdit" },::openWork)
+                        else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Question no longer available · Back to Recall") }
+                    }
+                    "leaderboard" -> Column { TextButton(onClick = { screen = "root" }) { Text("Back to Progress") }; Box(Modifier.weight(1f)) { Leaderboard(state,::openTask) } }
+                    "settings" -> Settings(state,model,{ screen = "root" },::openTask)
+                    "editor" -> if(selectedId != null && state.loading) CircularProgressIndicator()
+                        else if(selectedId != null && selected == null) LaunchedEffect(Unit) { screen = editorBack }
+                        else TaskEditor(selected,state.categories,message,::back,model::addCategory) { name,description,category,icon,accent -> model.saveTask(selected,name,description,category,icon,accent) { saved.removeState(key); screen = editorBack } }
+                    "detail" -> if(selected != null) TaskDetail(selected,state,::back,{ editorBack = "detail"; screen = "editor" },
+                        { model.setCompleted(selected.id,it) },{ model.saveNote(selected.id,it) },{ model.archive(selected.id,true) { screen = previousScreen } },
+                        startFocus = { start(selected) }, notebook = { notebookBack = "detail"; screen = "notebook" }, focusControls = {
+                            if(!selected.archived) TaskFocusSettings(selected,state.preferences.firstOrNull { it.taskId == selected.id } ?: TaskPreferencesRecord(selected.id),message,requestAlerts) { minutes,minute,enabled,onFinished -> model.savePreferences(selected.id,minutes,minute,enabled,{ onFinished(true) },{ onFinished(false) }) }
+                        }, nextStepControls = {
+                            NextStepCard(selected.id, currentNextStep(selected.id, state.nextSteps), selected.archived,
+                                { text, expected, done -> model.setNextStep(selected.id, text, expected, done) }, model::finishNextStep)
+                        }) else if(!state.loading) LaunchedEffect(Unit) { screen = previousScreen }
+                    "notebook" -> if(selected != null) TaskNotebook(selected,state,::back,::openSession) else if(!state.loading) LaunchedEffect(Unit) { screen = "root" }
+                    "focus" -> {
+                        val session = focusSessionForRoute(sessionId,state.sessions)
+                        val task = state.tasks.firstOrNull { it.id == session?.taskId }
+                        if(session != null && task != null) FocusScreen(session,task,now,message,::back,{ cmd,onApplied -> model.session(cmd) { result ->
+                            onApplied(result == CommandResult.Applied)
+                            if(result == CommandResult.Ignored) model.reportError("This session has changed. Open it again to see the latest state.")
+                        } },{ start(task,true) },{ start(task) }, nextStepControls = {
+                            NextStepCard(task.id, currentNextStep(task.id, state.nextSteps), task.archived,
+                                { text, expected, done -> model.setNextStep(task.id, text, expected, done) }, model::finishNextStep)
+                        }, workContext = state.growth.work.firstOrNull { it.sessionId == session.id }, captureWork = {
+                            workTrail = emptyList(); workBack = "root"; sessionId = session.id; screen = "workEditor"
+                        })
+                        else if(state.loading) CircularProgressIndicator()
+                        else Column(Modifier.padding(20.dp)) { Text("No active session."); TextButton(onClick = { screen = "root" }) { Text("Back to dashboard") } }
+                    }
+                    else -> Column(Modifier.fillMaxSize()) {
+                        if(stripSession != null) state.tasks.firstOrNull { it.id == stripSession.taskId }?.let { task ->
+                            FocusStrip(stripSession,task,now,{ openSession(stripSession.id) }) {
+                                model.session(if(stripSession.status == SessionStatus.PAUSED) SessionCommand.Resume(stripSession.id,stripSession.generation) else SessionCommand.Pause(stripSession.id,stripSession.generation))
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            when(tab) {
+                                "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" })
+                                "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(conflictId != null) AlertDialog(onDismissRequest = { conflictId = null }, title = { Text("A session is already active") },
+        text = { Text("Return to it and pause or cancel before starting another session.") },
+        confirmButton = { TextButton(onClick = { val id = conflictId!!; conflictId = null; openSession(id) }) { Text("Open active session") } },
+        dismissButton = { TextButton(onClick = { conflictId = null }) { Text("Stay here") } })
+}

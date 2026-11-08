@@ -1,0 +1,143 @@
+package dev.toghrul.ember.data
+
+import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import dev.toghrul.ember.domain.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class EmberDao {
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
+    abstract fun observeCategories(): Flow<List<CategoryRecord>>
+    @Query("SELECT * FROM tasks ORDER BY createdAt, id")
+    abstract fun observeTasks(): Flow<List<TaskRecord>>
+    @Query("SELECT * FROM completions ORDER BY date, taskId")
+    abstract fun observeCompletions(): Flow<List<CompletionRecord>>
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
+    abstract suspend fun categories(): List<CategoryRecord>
+    @Query("SELECT * FROM tasks ORDER BY createdAt, id")
+    abstract suspend fun tasks(): List<TaskRecord>
+    @Query("SELECT * FROM completions ORDER BY date, taskId")
+    abstract suspend fun completions(): List<CompletionRecord>
+    @Upsert abstract suspend fun saveTask(task: TaskRecord)
+    @Insert abstract suspend fun saveCategory(category: CategoryRecord)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun complete(completion: CompletionRecord)
+    @Query("DELETE FROM completions WHERE taskId = :taskId AND date = :date")
+    abstract suspend fun undo(taskId: String, date: String)
+    @Query("UPDATE completions SET note = :note WHERE taskId = :taskId AND date = :date")
+    abstract suspend fun saveNote(taskId: String, date: String, note: String)
+    @Query("SELECT * FROM sessions ORDER BY startedAtMs DESC, id")
+    abstract fun observeSessions(): Flow<List<SessionRecord>>
+    @Query("SELECT * FROM task_preferences")
+    abstract fun observePreferences(): Flow<List<TaskPreferencesRecord>>
+    @Query("SELECT * FROM sessions ORDER BY startedAtMs DESC, id")
+    abstract suspend fun sessions(): List<SessionRecord>
+    @Query("SELECT * FROM task_preferences")
+    abstract suspend fun preferences(): List<TaskPreferencesRecord>
+    @Upsert abstract suspend fun saveSession(session: SessionRecord)
+    @Upsert abstract suspend fun savePreferences(preferences: TaskPreferencesRecord)
+    @Query("SELECT * FROM next_steps ORDER BY createdAtMs DESC, id")
+    abstract fun observeNextSteps(): Flow<List<NextStepRecord>>
+    @Query("SELECT * FROM next_steps ORDER BY createdAtMs DESC, id")
+    abstract suspend fun nextSteps(): List<NextStepRecord>
+    @Upsert abstract suspend fun saveNextStep(step: NextStepRecord)
+    @Query("DELETE FROM next_steps") protected abstract suspend fun clearNextSteps()
+    @Query("DELETE FROM sessions") protected abstract suspend fun clearSessions()
+    @Query("DELETE FROM task_preferences") protected abstract suspend fun clearPreferences()
+    @Query("DELETE FROM completions") protected abstract suspend fun clearCompletions()
+    @Query("DELETE FROM tasks") protected abstract suspend fun clearTasks()
+    @Query("DELETE FROM categories") protected abstract suspend fun clearCategories()
+
+    @Query("SELECT * FROM outcomes") abstract fun observeOutcomes(): Flow<List<OutcomeRecord>>
+    @Query("SELECT * FROM outcomes") abstract suspend fun outcomes(): List<OutcomeRecord>
+    @Upsert abstract suspend fun saveOutcome(record: OutcomeRecord)
+    @Query("DELETE FROM outcomes") protected abstract suspend fun clearOutcomes()
+    @Query("SELECT * FROM milestones") abstract fun observeMilestones(): Flow<List<MilestoneRecord>>
+    @Query("SELECT * FROM milestones") abstract suspend fun milestones(): List<MilestoneRecord>
+    @Upsert abstract suspend fun saveMilestone(record: MilestoneRecord)
+    @Query("DELETE FROM milestones") protected abstract suspend fun clearMilestones()
+    @Query("SELECT * FROM work_records") abstract fun observeWorkRecords(): Flow<List<WorkRecord>>
+    @Query("SELECT * FROM work_records") abstract suspend fun workRecords(): List<WorkRecord>
+    @Upsert abstract suspend fun saveWork(record: WorkRecord)
+    @Query("DELETE FROM work_records") protected abstract suspend fun clearWorkRecords()
+    @Query("SELECT * FROM recall_prompts") abstract fun observeRecallPrompts(): Flow<List<RecallPromptRecord>>
+    @Query("SELECT * FROM recall_prompts") abstract suspend fun recallPrompts(): List<RecallPromptRecord>
+    @Upsert abstract suspend fun saveRecallPrompt(record: RecallPromptRecord)
+    @Query("DELETE FROM recall_prompts") protected abstract suspend fun clearRecallPrompts()
+    @Query("SELECT * FROM recall_attempts") abstract fun observeRecallAttempts(): Flow<List<RecallAttemptRecord>>
+    @Query("SELECT * FROM recall_attempts") abstract suspend fun recallAttempts(): List<RecallAttemptRecord>
+    @Upsert abstract suspend fun saveRecallAttempt(record: RecallAttemptRecord)
+    @Query("DELETE FROM recall_attempts") protected abstract suspend fun clearRecallAttempts()
+
+    @Transaction
+    open suspend fun snapshot(): Snapshot = Snapshot(categories = categories(), tasks = tasks(), completions = completions(), sessions = sessions(), preferences = preferences(), nextSteps = nextSteps(), outcomes = outcomes(), milestones = milestones(), workRecords = workRecords(), recallPrompts = recallPrompts(), recallAttempts = recallAttempts())
+
+    @Transaction
+    open suspend fun restore(snapshot: Snapshot) {
+        BackupCodec.validate(snapshot)
+        clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
+        clearNextSteps(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
+        snapshot.categories.forEach { saveCategory(it) }
+        snapshot.tasks.forEach { saveTask(it) }
+        snapshot.completions.forEach { complete(it) }
+        snapshot.sessions.forEach { saveSession(it) }
+        snapshot.preferences.forEach { savePreferences(it) }
+        snapshot.nextSteps.forEach { saveNextStep(it) }
+        snapshot.outcomes.forEach { saveOutcome(it) }
+        snapshot.milestones.forEach { saveMilestone(it) }
+        snapshot.workRecords.forEach { saveWork(it) }
+        snapshot.recallPrompts.forEach { saveRecallPrompt(it) }
+        snapshot.recallAttempts.forEach { saveRecallAttempt(it) }
+    }
+}
+
+@Database(entities = [CategoryRecord::class, TaskRecord::class, CompletionRecord::class, SessionRecord::class, TaskPreferencesRecord::class, NextStepRecord::class, OutcomeRecord::class, MilestoneRecord::class, WorkRecord::class, RecallPromptRecord::class, RecallAttemptRecord::class], version = 4, exportSchema = true)
+abstract class EmberDatabase : RoomDatabase() { abstract fun dao(): EmberDao }
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS sessions (
+            id TEXT NOT NULL PRIMARY KEY, taskId TEXT NOT NULL, status TEXT NOT NULL, kind TEXT NOT NULL,
+            durationMs INTEGER NOT NULL, remainingMs INTEGER NOT NULL, startedAtMs INTEGER NOT NULL,
+            segmentElapsedMs INTEGER, bootCount INTEGER NOT NULL, deadlineWallMs INTEGER, endedAtMs INTEGER,
+            title TEXT NOT NULL, note TEXT NOT NULL, generation TEXT NOT NULL, activeSlot INTEGER,
+            reviewed INTEGER NOT NULL, alertClaimed INTEGER NOT NULL,
+            FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_sessions_taskId ON sessions(taskId)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_sessions_activeSlot ON sessions(activeSlot)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS task_preferences (
+            taskId TEXT NOT NULL PRIMARY KEY, focusMinutes INTEGER NOT NULL, reminderMinuteOfDay INTEGER,
+            reminderEnabled INTEGER NOT NULL, revision TEXT NOT NULL, nextReminderAtMs INTEGER,
+            followUpAtMs INTEGER, deliveryDate TEXT, deliveredCount INTEGER NOT NULL, suppressedDate TEXT,
+            FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+    }
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS next_steps (
+            id TEXT NOT NULL PRIMARY KEY, taskId TEXT NOT NULL, text TEXT NOT NULL,
+            createdAtMs INTEGER NOT NULL, closedAtMs INTEGER, completed INTEGER NOT NULL,
+            activeSlot INTEGER,
+            FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_next_steps_taskId ON next_steps(taskId)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_next_steps_taskId_activeSlot ON next_steps(taskId, activeSlot)")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS outcomes (id TEXT NOT NULL PRIMARY KEY, taskId TEXT NOT NULL, title TEXT NOT NULL, activeSlot INTEGER, completed INTEGER NOT NULL, archived INTEGER NOT NULL, FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE UNIQUE INDEX index_outcomes_taskId_activeSlot ON outcomes(taskId, activeSlot)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS milestones (id TEXT NOT NULL PRIMARY KEY, outcomeId TEXT NOT NULL, title TEXT NOT NULL, finishCondition TEXT NOT NULL, position INTEGER NOT NULL, completed INTEGER NOT NULL, currentSlot INTEGER, archived INTEGER NOT NULL, FOREIGN KEY(outcomeId) REFERENCES outcomes(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE UNIQUE INDEX index_milestones_outcomeId_currentSlot ON milestones(outcomeId, currentSlot)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS work_records (sessionId TEXT NOT NULL PRIMARY KEY, milestoneId TEXT, firstStep TEXT NOT NULL, expectedResult TEXT NOT NULL, blocker TEXT NOT NULL, independentWork TEXT NOT NULL, assistance TEXT NOT NULL, artifactUrl TEXT NOT NULL, sourceSessionId TEXT, savedAtMs INTEGER, revision TEXT NOT NULL, FOREIGN KEY(sessionId) REFERENCES sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(milestoneId) REFERENCES milestones(id) ON UPDATE NO ACTION ON DELETE NO ACTION, FOREIGN KEY(sourceSessionId) REFERENCES sessions(id) ON UPDATE NO ACTION ON DELETE NO ACTION)""")
+        db.execSQL("CREATE INDEX index_work_records_milestoneId ON work_records(milestoneId)")
+        db.execSQL("CREATE INDEX index_work_records_sourceSessionId ON work_records(sourceSessionId)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS recall_prompts (id TEXT NOT NULL PRIMARY KEY, sourceSessionId TEXT NOT NULL, question TEXT NOT NULL, reference TEXT NOT NULL, nextDate TEXT, archived INTEGER NOT NULL, revision TEXT NOT NULL, FOREIGN KEY(sourceSessionId) REFERENCES sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX index_recall_prompts_sourceSessionId ON recall_prompts(sourceSessionId)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS recall_attempts (id TEXT NOT NULL PRIMARY KEY, promptId TEXT NOT NULL, question TEXT NOT NULL, reference TEXT NOT NULL, answer TEXT NOT NULL, mental INTEGER NOT NULL, assessment TEXT NOT NULL, reviewedAtMs INTEGER NOT NULL, FOREIGN KEY(promptId) REFERENCES recall_prompts(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX index_recall_attempts_promptId ON recall_attempts(promptId)")
+    }
+}
