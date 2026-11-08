@@ -1,10 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 export ANDROID_HOME="$project_dir/.tooling/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-# Keep IDE indexing separate from emulator boot and heavy Gradle work.
-if command -v android-studio >/dev/null; then exec android-studio "$project_dir" "$@"; fi
-if [[ -x /opt/android-studio/bin/studio.sh ]]; then exec /opt/android-studio/bin/studio.sh "$project_dir" "$@"; fi
-printf '%s\n' 'Android Studio is not installed yet. See docs/workflow/visual-development.md.' >&2
-exit 1
+profile="$project_dir/.tooling/studio"
+mkdir -p "$profile"
+if [[ -x /opt/android-studio/bin/studio.sh ]]; then
+  studio=/opt/android-studio/bin/studio.sh
+elif [[ -x "$HOME/Applications/android-studio-ember/bin/studio.sh" ]]; then
+  studio="$HOME/Applications/android-studio-ember/bin/studio.sh"
+else
+  printf '%s\n' 'Install Android Studio first; see docs/workflow/visual-development.md.' >&2; exit 1
+fi
+if [[ ! -f "$profile/studio.vmoptions" ]]; then
+  sed 's/-Xmx[^ ]*/-Xmx1200m/;s/-Dawt.toolkit.name=auto/-Dawt.toolkit.name=XToolkit/' "$(dirname "$studio")/studio64.vmoptions" > "$profile/studio.vmoptions"
+  printf '\n-XX:ActiveProcessorCount=2\n' >> "$profile/studio.vmoptions"
+fi
+if [[ ! -f "$profile/studio.properties" ]]; then
+  for key in config system log plugins; do printf 'idea.%s.path=%s/%s\n' "$key" "$profile" "$key"; done > "$profile/studio.properties"
+fi
+mkdir -p "$project_dir/.gradle"
+if [[ ! -f "$project_dir/.gradle/config.properties" ]]; then printf 'java.home=%s\n' "$JAVA_HOME" > "$project_dir/.gradle/config.properties"; fi
+mkdir -p "$profile/config/options"
+if [[ ! -f "$profile/config/options/filetypes.xml" ]]; then
+  cat > "$profile/config/options/filetypes.xml" <<'XML'
+<application><component name="FileTypeManager" version="19"><ignoreFiles list="*.hprof;*.pyc;*.pyo;*~;.DS_Store;.git;.hg;.svn;CVS;__pycache__;.tooling;.superpowers;dist" /></component></application>
+XML
+fi
+export STUDIO_VM_OPTIONS="$profile/studio.vmoptions"
+export STUDIO_PROPERTIES="$profile/studio.properties"
+exec "$studio" "$project_dir" "$@"

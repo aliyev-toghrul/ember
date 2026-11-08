@@ -3,6 +3,16 @@
 A personal Android streak dashboard built for Toghrul: graphite surfaces, an
 ember flame, independent task streaks and a horizontally paged task board.
 
+## Developer workflow
+
+Current state and evidence: [docs/STATUS.md](docs/STATUS.md).
+
+- Open Studio: `./scripts/ember-studio`.
+- KVM check / selected Pixel5 AVD: `./scripts/ember-emulator check`, then `start`.
+- After emulator boot: `./scripts/ember-emulator install` and `launch`; stop with `stop`.
+- [Preview and resource instructions](docs/workflow/visual-development.md).
+- [Branches, worktrees, CI artifacts and recovery](docs/workflow/version-control.md).
+
 ## What it does
 
 - Create categories and tasks with descriptions, icons and creation dates.
