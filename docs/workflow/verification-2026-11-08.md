@@ -37,3 +37,11 @@ First actual run42483789249 failed because sdkmanager was absent in the runner P
 [Actual successful run42483904843](https://github.com/aliyev-toghrul/ember/actions/runs/42483904843), commit0829af50ec815d23df00090a7fa1a134b2a4b35a: testDebugUnitTest BUILD SUCCESSFUL4m32s; lintDebug BUILD SUCCESSFUL1m6s; assembleDebug BUILD SUCCESSFUL1m5s; artifact upload success. Full commands use --no-daemon --max-workers=1. Logs retained as ci-green.log/json. Artifact expiration2026-11-11T13:20:20Z confirmed by API.
 
 CI uses its own disposable runner debug key, never the installed app's key; its APK may not update the local installation. SDK, private exports, real databases, keys, local.properties, IDE caches and APKs are excluded from Git. Local app version/signing behavior was not changed by this infrastructure task.
+
+## Final infrastructure commit and CI gate
+
+Commitad6c2d36ad4b33e80496581ccfe9c401810166bc includes final launcher/resource guards, evidence and PoC plan. [Actual final run42487488831](https://github.com/aliyev-toghrul/ember/actions/runs/42487488831) passed: testDebugUnitTest5m35s; lintDebug1m26s; assembleDebug1m25s; artifact upload success. Local logs ci-final.log/json. Documentation-only updates are excluded from CI; source/scripts/build/workflow changes still trigger it.
+
+Downloaded the final CI APK into ignored tooling and ran apksigner verify --print-certs successfully. Its certificate SHA256459493eb1d0ec2c48c225daa7cad21690e919c72ce90eb6d21d74469db04d27b differs from local APK signer05b7ed4e8ae0b02b6d0821253464671de3ba77af3c445d362fad1aae89f7d738. This is an actual certificate comparison, not an assumption: use the locally signed APK for an in-place phone update. No CI APK was installed onto the phone.
+
+Final source-preservation diff is empty; local Git tree clean after commits; isolated worktree fast-forwarded to current main when clean. Resource audit found no lingering build/test orphans. Studio remains open for the user; Interactive Preview stopped and emulator shut down. No production persistence/permission/feature change was made.

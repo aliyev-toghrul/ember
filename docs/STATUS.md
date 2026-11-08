@@ -13,7 +13,7 @@ YouTube Music integration excluded; user starts external playlists manually. Usa
 - Studio Rabbit2 installed, project imported with Java17; actual Today/Focus Compose Preview rendered; Interactive Preview click/dialog transition verified. Keyboard text entry in Preview remains unverified. [Visual instructions](workflow/visual-development.md).
 - Pixel5/default Android35 x86_64 emulator booted with verified KVM; actual app installed/launched; Today/Progress/Recall and real focus start/pause/resume verified using synthetic Demo task. Emulator stopped afterwards; physical phone never targeted.
 - Private repository [aliyev-toghrul/ember](https://github.com/aliyev-toghrul/ember), reviewed baseline and small infrastructure commits; clean isolated infra/visual-review worktree under ../ember-worktrees/infra-review. [Branch/recovery/signing instructions](workflow/version-control.md).
-- Actual GitHub CI run [42483904843](https://github.com/aliyev-toghrul/ember/actions/runs/42483904843) passed tests/lint/debug assembly at0829af5.3-day debug APK retention confirmed; CI does not receive the local signing key. Subsequent launcher/docs changes are checked separately; no unverified feature release tag created.
+- Actual GitHub CI run [42487488831](https://github.com/aliyev-toghrul/ember/actions/runs/42487488831) passed tests/lint/debug assembly atad6c2d3.3-day debug APK retention confirmed; downloaded CI APK signature verified and differs from the locally installed-update APK certificate. CI does not receive the local signing key. No unverified feature release tag created.
 
 ## Verification and limitations
 
