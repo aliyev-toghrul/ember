@@ -23,7 +23,7 @@ The prior gray-window attempt failed ownership after Android had already booted:
 
 A guest System UI timeout dialog appeared during the first app capture; choosing Wait allowed the real UI to render and respond. This is a recorded startup limitation, not proof of smooth cold boots. No host graphics/compositor changes were made. The owned emulator was stopped after verification; lease/token cleanup and empty adb devices output were confirmed. AVD data was retained.
 
-CI for the resulting repair commit is pending; the earlier branch run42492445345 passed ate8454ad. Final result will be recorded here after the new run completes.
+Repair code commit `e028486` passed [CI run42504282493](https://github.com/aliyev-toghrul/ember/actions/runs/42504282493): helper checks, Android unit tests, lint, debug assembly and APK artifact upload. The branch is committed/pushed; main is not merged. Subsequent evidence-only documentation is excluded from CI by the existing workflow.
 
 ## Verification and limitations
 

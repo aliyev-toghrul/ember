@@ -43,7 +43,7 @@ Resource checks: about3.9GiB available before boot,1.5GiB during final UI inspec
 
 ## CI
 
-Prior branch code `e8454ad`: [run42492445345](https://github.com/aliyev-toghrul/ember/actions/runs/42492445345) passed. CI for this repair commit is pending; it runs helper tests/shell syntax, Android unit tests, lint and debug assembly. Result to be recorded after the push.
+Repair code commit `e028486f0f82a76258015e8afece22895683ca8a`: [run42504282493](https://github.com/aliyev-toghrul/ember/actions/runs/42504282493) **passed**, including helper checks/shell syntax, Android unit tests, lint, debug assembly and artifact upload. Saved JSON/log: `.tooling/worktree-fix/ci-repair.json` / `ci-repair.log`. Unit tests: 2026-11-08T17:18:45Z–2026-11-08T17:23:58Z UTC; Android lint: 2026-11-08T17:23:58Z–2026-11-08T17:25:19Z UTC; Assemble CI debug APK: 2026-11-08T17:25:19Z–2026-11-08T17:26:44Z UTC. The earlier branch run42492445345 also passed at e8454ad. Evidence-only follow-up documentation is excluded from CI by the existing workflow; no later code change is represented by this result.
 
 ## Platform references used
 
