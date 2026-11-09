@@ -6,7 +6,7 @@ As of2026-11-09. This is the authoritative current-status entry; historical rele
 
 Native0.4.0/code5, Room4, offline Today→Focus→saved work→Progress/Recall preserved. No production source/schema changes in this infrastructure task. [Release evidence](verification-v04.md).
 
-YouTube Music integration excluded; user starts external playlists manually. Usage tracking is descriptive activity data without automatic productivity judgments/coaching. Future permissions must have explicit setup/revocation behavior; no new tracking feature or permission was added here.
+Music integration is deferred; the user currently starts music externally. Usage tracking is descriptive activity data without automatic productivity judgments/coaching. Future permissions must have explicit setup/revocation behavior; no new tracking feature or permission was added here.
 
 ## Completed infrastructure milestones
 
