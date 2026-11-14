@@ -1,10 +1,10 @@
 # Ember current status
 
-## S1 phone usage — feature branch in verification (2026-11-14)
+## S1 phone usage — code verified, runtime pending (2026-11-14)
 
 Companion accepted design `5778174` and authorized S1 on `feature/phone-usage` in the isolated `codex-phone-usage` worktree. Main is unchanged. Optional Android foreground activity now has independent Today/Settings wiring; only collection/source preferences persist, while usage readings remain in memory. Usage Access is explicitly enabled and rechecked on return/resume. Device totals union overlapping intervals; missing coverage remains partial, and an empty query is not proof of zero activity. Ordinary habits, focus, Progress and Recall remain independent of usage access. Music remains deferred.
 
-Verification: the full local suite passed134 tests plus lint/debug assembly before review fixes. All18 affected post-review tests and local debug assembly then passed, including the three reproduced regressions and real core navigation with denied usage access. Companion reviewed/closed those source findings. Final exact-SHA full CI and actual owned-emulator acceptance remain pending. No Room migration, background worker, laptop transfer, cloud, Focus visual integration or backup/signing change is part of S1. The infrastructure cold-boot limitation below remains in force.
+Verification: the full local suite passed134 tests plus lint/debug assembly before review fixes. All18 affected post-review tests and local debug assembly then passed, including the three reproduced regressions and real core navigation with denied usage access. Companion reviewed/closed those source findings. Code `0899c08` is pushed; [exact-code CI43584561709](https://github.com/aliyev-toghrul/ember/actions/runs/43584561709) passed all full gates; actual owned-emulator acceptance remains pending. KVM is available, but the first start refused before boot because available RAM was below3GiB. No guest/UI proof is claimed. [S1 usage/setup/evidence](workflow/phone-usage-verification-2026-11-14.md). No Room migration, background worker, laptop transfer, cloud, Focus visual integration or backup/signing change is part of S1. The infrastructure cold-boot limitation below remains in force.
 
 
 
