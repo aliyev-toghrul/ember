@@ -1,10 +1,12 @@
 # Ember major update coordination
 
+Documentation reconciliation is authorized after the user’s textual resume request. Full next-version scope and design remain pending; this is not an S1-only release or authorization to restart verification.
+
 Small task board. Companion manages scope/review; CODEX is the sole S1 builder after the November14 resume. AGY is unavailable. Historical Assignment1 evidence below remains documentation-only. No main merge is authorized.
 
 | Current owner | Scope | Dependency | Status | Evidence | Next handoff |
 | --- | --- | --- | --- | --- | --- |
-| CODEX | S1 optional Today phone usage in `feature/phone-usage` | Accepted design5778174 and explicit Assignment2/November14 resume | Implementation in verification |Full local134-test/lint/APK run passed before review;18 affected regressions and APK pass after3 reviewed fixes; Exact-code0899c08 CI43584561709 passed; runtime pending available RAM | Complete S1 acceptance for Companion; no S2/merge |
+| CODEX | S1 optional Today phone usage in `feature/phone-usage` | Accepted design5778174 and explicit Assignment2/November14 resume | Code verified; runtime acceptance pending |Full local134-test/lint/APK run passed before review;18 affected regressions and APK pass after3 reviewed fixes; Exact-code0899c08 CI43584561709 passed; guest boot/install/render and allowed-access state observed; user stopped emulator during the earlier pause; controlled refresh/revoke/core runtime acceptance pending | Complete S1 acceptance for Companion; no S2/merge |
 | Companion | S1 read-only review; separate Focus accessibility code/doc in `agy-focus-visuals` | Current S1 source; completed AGY components | Review requested; Focus is a later integration slice | Separate Focus branch/evidence, no shared source ownership | Review S1, then assign next bounded slice |
 
 **CODEX baseline:** main/origin/main `ac74a5f5d07efd3a217b11855d5fe0e77d298870`, clean at2026-11-09T06:01:11+04:00. New isolated branch `design/major-update-data`, worktree `/home/jowker/Projects/ember-worktrees/codex-data-design`; native creator lacks requested path/branch inputs, so explicit user placement was honored with `git worktree add ... -b design/major-update-data main`. No SDK/AVD/setup/build was run. Infrastructure is closed; its System UI cold-boot limitation remains in STATUS.
