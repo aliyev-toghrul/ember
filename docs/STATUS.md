@@ -1,12 +1,20 @@
 # Ember current status
 
-As of2026-11-09. This is the authoritative current-status entry; historical release/plan documents are evidence, not competing current state.
+## S1 phone usage — feature branch in verification (2026-11-14)
+
+Companion accepted design `5778174` and authorized S1 on `feature/phone-usage` in the isolated `codex-phone-usage` worktree. Main is unchanged. Optional Android foreground activity now has independent Today/Settings wiring; only collection/source preferences persist, while usage readings remain in memory. Usage Access is explicitly enabled and rechecked on return/resume. Device totals union overlapping intervals; missing coverage remains partial, and an empty query is not proof of zero activity. Ordinary habits, focus, Progress and Recall remain independent of usage access. Music remains deferred.
+
+Verification: the full local suite passed134 tests plus lint/debug assembly before review fixes. All18 affected post-review tests and local debug assembly then passed, including the three reproduced regressions and real core navigation with denied usage access. Companion reviewed/closed those source findings. Final exact-SHA full CI and actual owned-emulator acceptance remain pending. No Room migration, background worker, laptop transfer, cloud, Focus visual integration or backup/signing change is part of S1. The infrastructure cold-boot limitation below remains in force.
+
+
+
+As of2026-11-14 on `feature/phone-usage`. Historical release/infrastructure evidence below remains valid within its recorded scope.
 
 ## Application and scope
 
-Native0.4.0/code5, Room4, offline Today→Focus→saved work→Progress/Recall preserved. No production source/schema changes in this infrastructure task. [Release evidence](verification-v04.md).
+Native0.4.0/code5, Room4, offline Today→Focus→saved work→Progress/Recall preserved. S1 adds optional usage and typed core read recovery; session timing, product records, Room schemas and core backup format remain unchanged. [Release evidence](verification-v04.md).
 
-Music integration is deferred; the user currently starts music externally. Usage tracking is descriptive activity data without automatic productivity judgments/coaching. Future permissions must have explicit setup/revocation behavior; no new tracking feature or permission was added here.
+Music integration is deferred; the user currently starts music externally. Usage tracking is descriptive activity data without automatic productivity judgments/coaching. S1 adds explicit Android Usage Access setup/return/revocation behavior. Tracking is optional and core habits remain offline without it.
 
 ## Completed infrastructure milestones
 

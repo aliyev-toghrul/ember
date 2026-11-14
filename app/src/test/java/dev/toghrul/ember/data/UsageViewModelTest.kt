@@ -1,0 +1,52 @@
+package dev.toghrul.ember.data
+
+import android.app.Application
+import android.os.Looper
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import dev.toghrul.ember.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[28])
+class UsageViewModelTest {
+    @Test fun failedInitializationCanBeRetriedWithoutRebuildingAnAcceptedRepository() {
+        val app=ApplicationProvider.getApplicationContext<Application>()
+        val attempts=AtomicInteger()
+        val model=UsageViewModel(app) {
+            if(attempts.incrementAndGet()==1) error("temporary preferences failure")
+            val reader=object:UsageReader {
+                override fun access()=UsageAccess.GRANTED
+                override suspend fun read(request:UsageReadRequest):UsageReadResult=error("Off collection must not read")
+                override fun label(packageName:String):String?=null
+            }
+            val prefs=object:UsagePreferences {
+                var settings=UsageSettings("phone")
+                override fun read()=settings
+                override fun write(value:UsageSettings){settings=value}
+            }
+            UsageRepository(reader,prefs){ClockReading(1000,1000,1)}
+        }
+        val store=ViewModelStore();store.put("usage",model)
+        try {
+            model.refresh()
+            await {model.state.value.problem?.code==UsageProblemCode.STORE_FAILED}
+            model.refresh()
+            await {attempts.get()==2 && model.state.value.problem?.code==UsageProblemCode.COLLECTION_OFF}
+            model.refresh();pump()
+            assertEquals(2,attempts.get());assertEquals(UsageAccess.OFF,model.state.value.access)
+        } finally {store.clear()}
+    }
+    private fun pump(){shadowOf(Looper.getMainLooper()).idle();Thread.sleep(10)}
+    private fun await(condition:()->Boolean) {
+        val until=System.nanoTime()+5_000_000_000L
+        while(System.nanoTime()<until && !condition()) pump()
+        assertTrue("Expected initialization state did not arrive",condition())
+    }
+}

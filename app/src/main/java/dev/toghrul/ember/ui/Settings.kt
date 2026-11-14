@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 @Composable
-fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTask: (String) -> Unit) {
+fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTask: (String) -> Unit, usage: UsageViewModel? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val requestAlerts = rememberAlertPermissionRequest { model.resume() }
@@ -78,6 +78,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
                 }
             }
         }
+        if (usage != null) item { UsageSettings(usage) }
         item { DeliveryStatus(model::reportError, requestAlerts) }
         item {
             SectionTitle("Archived tasks", "${state.tasks.count { it.archived }} saved")

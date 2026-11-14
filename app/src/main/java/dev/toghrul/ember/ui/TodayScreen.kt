@@ -13,7 +13,9 @@ import dev.toghrul.ember.domain.*
 @Composable
 fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -> Unit,
     openWork: (String) -> Unit, progress: () -> Unit, recall: () -> Unit,
-    addTask: () -> Unit, settings: () -> Unit, complete: (String, Boolean) -> Unit) {
+    addTask: () -> Unit, settings: () -> Unit, complete: (String, Boolean) -> Unit,
+    usage: UsagePanelState? = null, refreshUsage: () -> Unit = {}, setupUsage: () -> Unit = {},
+    coreReadFailed: Boolean = false, retryCore: () -> Unit = {}) {
     val tasks = state.tasks.filter { !it.archived }
     val continuing = tasks.filter { task -> currentNextStep(task.id, state.nextSteps) != null || state.growth.outcomes.any { it.taskId == task.id && it.activeSlot == 1 } || state.growth.work.any { w -> w.savedAtMs != null && state.sessions.any { it.id == w.sessionId && it.taskId == task.id } } }
         .sortedByDescending { task -> state.sessions.filter { it.taskId == task.id }.maxOfOrNull { it.startedAtMs } ?: 0 }.take(3)
@@ -23,6 +25,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
             Column { Text(state.today.toString(), color = EmberColors.Muted); Text("Today", style = MaterialTheme.typography.headlineLarge) }
             TextButton(onClick = settings) { Text("Settings") }
         } }
+        if (coreReadFailed) item { GrowthCard { Text("Could not read saved Ember data. Any previous data is retained."); TextButton(onClick = retryCore) { Text("Retry saved data") } } }
         if (state.loading) item { CircularProgressIndicator() }
         if (continuing.isNotEmpty()) item { SectionTitle("Pick up where you left off") }
         items(continuing, key = { "continue:${it.id}" }) { task ->
@@ -55,6 +58,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                 }
             }
         }
+        if (usage != null) item { UsageSummary(usage, refreshUsage, setupUsage) }
         item { TextButton(onClick = progress) { Text("Explore your progress") } }
     }
 }

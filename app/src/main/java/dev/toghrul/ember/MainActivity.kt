@@ -41,6 +41,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null) {
+    val usage: UsageViewModel = viewModel()
+    val usageState by usage.state.collectAsStateWithLifecycle()
+    val coreState by model.coreReadState.collectAsStateWithLifecycle()
     val state by model.state.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -77,7 +80,9 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     LaunchedEffect(active?.id, active?.generation, now.elapsedMs) {
         if(active?.status == SessionStatus.RUNNING && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { usage.onPause() }
+    LaunchedEffect(state.today, screen, tab) { if(screen == "root" && tab == "dashboard") usage.refresh(false) }
     val requestAlerts = rememberAlertPermissionRequest { model.resume() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); model.clearMessage() } }
     fun back() {
@@ -159,7 +164,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                         else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Question no longer available · Back to Recall") }
                     }
                     "leaderboard" -> Column { TextButton(onClick = { screen = "root" }) { Text("Back to Progress") }; Box(Modifier.weight(1f)) { Leaderboard(state,::openTask) } }
-                    "settings" -> Settings(state,model,{ screen = "root" },::openTask)
+                    "settings" -> Settings(state,model,{ screen = "root" },::openTask,usage)
                     "editor" -> if(selectedId != null && state.loading) CircularProgressIndicator()
                         else if(selectedId != null && selected == null) LaunchedEffect(Unit) { screen = editorBack }
                         else TaskEditor(selected,state.categories,message,::back,model::addCategory) { name,description,category,icon,accent -> model.saveTask(selected,name,description,category,icon,accent) { saved.removeState(key); screen = editorBack } }
@@ -197,7 +202,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                             when(tab) {
                                 "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" })
                                 "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
-                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted)
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead)
                             }
                         }
                     }

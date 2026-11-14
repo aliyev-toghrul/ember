@@ -50,13 +50,19 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     private val notification = MutableStateFlow<String?>(null)
     val message = notification.asStateFlow()
     private val growth = combine(dao.observeOutcomes(), dao.observeMilestones(), dao.observeWorkRecords(), dao.observeRecallPrompts(), dao.observeRecallAttempts()) { o, m, w, p, a -> GrowthState(o, m, w, p, a) }
-    val state = combine(dao.observeTasks(), dao.observeCategories(), dao.observeCompletions(), dao.observeSessions(), dao.observePreferences()) { tasks, categories, entries, sessions, preferences ->
+    private fun readCore() = combine(dao.observeTasks(), dao.observeCategories(), dao.observeCompletions(), dao.observeSessions(), dao.observePreferences()) { tasks, categories, entries, sessions, preferences ->
         EmberState(tasks, categories, entries, loading = false, sessions = sessions, preferences = preferences)
     }.combine(dao.observeNextSteps()) { state, nextSteps -> state.copy(nextSteps = nextSteps) }
         .combine(growth) { state, growth -> state.copy(growth = growth) }
         .combine(day) { state, today -> state.copy(today = today) }
-        .catch { notification.value = "Couldn't read your saved data. Restart Ember and try again." }
+
+    private val coreRetry = MutableStateFlow(0)
+    val coreReadState = coreReadStates(coreRetry, ::readCore) {
+        it.tasks.isEmpty() && it.sessions.isEmpty() && it.categories.isEmpty() && it.growth.work.isEmpty() && it.growth.prompts.isEmpty()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CorePanelState())
+    val state = coreReadState.map { it.payload ?: EmberState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EmberState())
+    fun retryCoreRead() { coreRetry.value++ }
 
     init {
         val dateFilter = IntentFilter().apply {
