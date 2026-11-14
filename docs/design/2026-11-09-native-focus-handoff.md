@@ -65,7 +65,7 @@ fun FocusAtmosphereToggle(
   - Custom Canvas-rendered **Sun** (8 radial rays + central disc) and **Moon** (sharp bezier crescent).
 - **Interaction & State Contract:**
   - Strict idempotent gesture handling: Tapping the already selected segment is a no-op. Invokes `onNightChange` exactly once per state transition.
-  - Layout: the outer track is fixed at 48dp with 4dp padding, leaving 40dp inner height. Effective touch bounds can be expanded by Compose and require runtime inspection; width depends on caller constraints.
+  - Layout after the November14 correction: each selectable segment has a 48dp minimum and content-driven height; the outer track adds 4dp padding. The indicator follows measured content height. Effective hit bounds and enlarged-text rendering still require runtime inspection.
   - Semantics: Container is a `selectableGroup()`, each segment declares `Role.RadioButton` with explicit selected/unselected state.
   - Disabled state: `alpha = 0.38f`, non-clickable.
 
@@ -221,12 +221,14 @@ Source review confirms stateless Boolean/callback interfaces, existing theme-tok
 
 Code commit `fede54add6e3d3d5f17bfad4a07f2cd6fbeaabba` passed [CI42553643561](https://github.com/aliyev-toghrul/ember/actions/runs/42553643561): unit tests, lint and debug assembly. No new build was run for this documentation correction. Declared previews are fixtures; no native render, TalkBack, keyboard interaction, physical-device contrast or performance proof is supplied.
 
-Before Focus integration, the builder must address these source-review findings:
+Source-review findings and current implementation status:
 
-- The action button disables indication and observes only pressed state. Add visible keyboard/D-pad focus that remains visible with motion disabled.
-- The selector's fixed outer height/padding prevents content-driven growth at large fonts. Fix sizing while preserving thumb/segment alignment; inspect 320dp width and 2x text. Do not infer effective touch-bound failure from measured inner height alone.
+- The action button now observes focus on its existing interaction source and draws a static 2dp content-colored focus border, independent of motion. Native keyboard navigation/contrast remain unverified.
+- The selector now measures its row from content, keeps a 48dp minimum per segment and sizes its indicator independently to match that row. New Day/Night fixtures cover 320dp and 2x text; rendered layout/hit behavior remains unverified.
 - Resolve motion policy reactively in the host, including return from Settings. Preserve the existing timer, session generation, note drafts and navigation semantics.
 
 Native acceptance must verify day/night appearance, selected/disabled semantics, single callbacks, keyboard focus, large text, actual hit bounds, and reduced-motion updates. Performance and contrast claims require measured evidence before being added. No change to FocusScreen or appearance persistence has been integrated yet.
 
 AGY is unavailable under the November14 workflow. Companion owns this documentation review; CODEX owns S1 usage coding and heavy verification. Focus code corrections/integration will be assigned to CODEX after the S1 review; no second writer or simultaneous local heavy operation is needed.
+
+The November14 Focus source correction is a small Companion-owned parallel task while CODEX implements S1. Its exact source commit/CI is reported in the coordination artifact after verification. No local Gradle/emulator operation is run concurrently with S1. These components remain unintegrated into FocusScreen.

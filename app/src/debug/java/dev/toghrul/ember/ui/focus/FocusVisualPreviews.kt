@@ -232,3 +232,24 @@ fun FocusActionButtonPausedPreview() {
         }
     }
 }
+
+
+@Preview(name = "11. Toggle · Narrow Day · 2x text", widthDp = 320, heightDp = 180, fontScale = 2f)
+@Composable
+fun FocusAtmosphereToggleLargeDayPreview() {
+    EmberTheme {
+        Box(Modifier.padding(24.dp)) {
+            FocusAtmosphereToggle(false, {}, motionEnabled = false, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Preview(name = "12. Toggle · Narrow Night · 2x text", widthDp = 320, heightDp = 180, fontScale = 2f)
+@Composable
+fun FocusAtmosphereToggleLargeNightPreview() {
+    EmberTheme {
+        Box(Modifier.padding(24.dp)) {
+            FocusAtmosphereToggle(true, {}, motionEnabled = false, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}

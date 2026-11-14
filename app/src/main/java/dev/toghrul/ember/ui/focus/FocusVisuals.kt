@@ -14,10 +14,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -196,8 +198,7 @@ fun FocusAtmosphereToggle(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .height(48.dp)
+            .heightIn(min = 56.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .background(EmberColors.Surface, RoundedCornerShape(24.dp))
             .border(1.dp, EmberColors.Border, RoundedCornerShape(24.dp))
@@ -212,24 +213,27 @@ fun FocusAtmosphereToggle(
             label = "indicatorOffset",
         )
 
-        // Tactile sliding thumb
-        Box(
-            modifier = Modifier
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .offset(x = indicatorOffset)
-                .background(EmberColors.Raised, RoundedCornerShape(20.dp))
-                .border(
-                    width = 1.dp,
-                    color = if (isNight) Color(0xFF484D63) else Color(0xFF4A4438),
-                    shape = RoundedCornerShape(20.dp),
-                ),
-        )
+        // Match the content-driven row without making the thumb determine its height.
+        Box(Modifier.matchParentSize()) {
+            Box(
+                modifier = Modifier
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .offset(x = indicatorOffset)
+                    .background(EmberColors.Raised, RoundedCornerShape(20.dp))
+                    .border(
+                        width = 1.dp,
+                        color = if (isNight) Color(0xFF484D63) else Color(0xFF4A4438),
+                        shape = RoundedCornerShape(20.dp),
+                    ),
+            )
+        }
 
         // Segment touch targets and labels
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .width(totalWidth)
+                .height(IntrinsicSize.Min)
                 .selectableGroup(),
         ) {
             // Day segment
@@ -237,6 +241,7 @@ fun FocusAtmosphereToggle(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .heightIn(min = 48.dp)
                     .selectable(
                         selected = !isNight,
                         enabled = enabled,
@@ -249,7 +254,8 @@ fun FocusAtmosphereToggle(
                     )
                     .semantics {
                         contentDescription = if (!isNight) "Day atmosphere, selected" else "Day atmosphere"
-                    },
+                    }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -275,6 +281,7 @@ fun FocusAtmosphereToggle(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .heightIn(min = 48.dp)
                     .selectable(
                         selected = isNight,
                         enabled = enabled,
@@ -287,7 +294,8 @@ fun FocusAtmosphereToggle(
                     )
                     .semantics {
                         contentDescription = if (isNight) "Night atmosphere, selected" else "Night atmosphere"
-                    },
+                    }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -330,6 +338,7 @@ fun FocusActionButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed && enabled && motionEnabled) 2.dp else 0.dp,
@@ -364,7 +373,11 @@ fun FocusActionButton(
                 .heightIn(min = 50.dp)
                 .offset(y = pressOffsetY)
                 .background(surfaceColor, RoundedCornerShape(16.dp))
-                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                .border(
+                    if (enabled && isFocused) 2.dp else 1.dp,
+                    if (enabled && isFocused) contentColor else borderColor,
+                    RoundedCornerShape(16.dp),
+                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
