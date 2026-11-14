@@ -10,7 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import dev.toghrul.ember.data.FocusAppearancePreferences
+import dev.toghrul.ember.ui.focus.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,10 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                 command: (SessionCommand, (Boolean) -> Unit) -> Unit, startBreak: () -> Unit, startFocus: () -> Unit,
                 nextStepControls: (@Composable () -> Unit)? = null,
                 workContext: WorkRecord? = null, captureWork: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val appearance = remember(context) { FocusAppearancePreferences(context) }
+    var night by remember { mutableStateOf(appearance.isNight()) }
+    val motionEnabled = rememberFocusMotionEnabled()
     var title by rememberSaveable(session.id) { mutableStateOf(session.title) }
     var note by rememberSaveable(session.id) { mutableStateOf(session.note) }
     var baseTitle by rememberSaveable(session.id) { mutableStateOf(session.title) }
@@ -57,74 +64,87 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
         command(SessionCommand.SaveNote(session.id, title, note, baseTitle, baseNote)) { success -> saving = false; if(success) { baseTitle = title; baseNote = note; after() } }
     }
     BackHandler { if(!saving) guard(back) }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenHeader(if(session.kind == SessionKind.BREAK) "Take a breath" else "Your focus", back = { if(!saving) guard(back) })
-        Text(task.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
-        Text(when(session.status) {
-            SessionStatus.RUNNING -> if(session.kind == SessionKind.BREAK) "Rest now. Start again when you're ready." else "One task. Room to think."
-            SessionStatus.PAUSED -> "Paused. Your remaining time is saved."
-            SessionStatus.FINISHED -> "Session saved. You choose what comes next."
-            else -> "Your work and saved notes stay in history."
-        }, color = EmberColors.Muted, modifier = Modifier.padding(top = 8.dp))
-        if(workContext != null && (workContext.firstStep.isNotBlank() || workContext.expectedResult.isNotBlank())) {
-            Spacer(Modifier.height(16.dp))
-            GrowthCard("This session") {
-                if(workContext.firstStep.isNotBlank()) Text("First step: ${workContext.firstStep}")
-                if(workContext.expectedResult.isNotBlank()) Text("Expected: ${workContext.expectedResult}", color = EmberColors.Muted)
+    Box(Modifier.fillMaxSize()) {
+        FocusBackdrop(isNight = night, motionEnabled = motionEnabled)
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            ScreenHeader(if(session.kind == SessionKind.BREAK) "Take a breath" else "Your focus", back = { if(!saving) guard(back) })
+            FocusAtmosphereToggle(
+                isNight = night,
+                onNightChange = { night = it; appearance.setNight(it) },
+                motionEnabled = motionEnabled,
+                modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 260.dp).fillMaxWidth(),
+            )
+            Text(task.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+            Text(when(session.status) {
+                SessionStatus.RUNNING -> if(session.kind == SessionKind.BREAK) "Rest now. Start again when you're ready." else "One task. Room to think."
+                SessionStatus.PAUSED -> "Paused. Your remaining time is saved."
+                SessionStatus.FINISHED -> "Session saved. You choose what comes next."
+                else -> "Your work and saved notes stay in history."
+            }, color = EmberColors.Muted, modifier = Modifier.padding(top = 8.dp))
+            if(workContext != null && (workContext.firstStep.isNotBlank() || workContext.expectedResult.isNotBlank())) {
+                Spacer(Modifier.height(16.dp))
+                GrowthCard("This session") {
+                    if(workContext.firstStep.isNotBlank()) Text("First step: ${workContext.firstStep}")
+                    if(workContext.expectedResult.isNotBlank()) Text("Expected: ${workContext.expectedResult}", color = EmberColors.Muted)
+                }
             }
-        }
-        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if(LocalDensity.current.fontScale < 1.5f) Flame(Modifier.size(56.dp))
-            Text(formatTimer(remainingMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
-                fontSize = if(LocalDensity.current.fontScale > 1.3f) 42.sp else 64.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 12.dp))
-            Text(if(session.status == SessionStatus.FINISHED) "Finished" else session.status.name.lowercase().replaceFirstChar { it.uppercase() }, color = EmberColors.Muted)
-        }
-        if(session.activeSlot != null) {
-            Button(onClick = { command(if(session.status == SessionStatus.PAUSED) SessionCommand.Resume(session.id,session.generation) else SessionCommand.Pause(session.id,session.generation)) {} }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(if(session.status == SessionStatus.PAUSED) "Resume session" else "Pause session")
+            Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if(LocalDensity.current.fontScale < 1.5f) Flame(Modifier.size(56.dp))
+                Text(formatTimer(remainingMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
+                    fontSize = if(LocalDensity.current.fontScale > 1.3f) 42.sp else 64.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 12.dp))
+                Text(if(session.status == SessionStatus.FINISHED) "Finished" else session.status.name.lowercase().replaceFirstChar { it.uppercase() }, color = EmberColors.Muted)
             }
-            TextButton(onClick = { guard { confirmCancel = true } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Cancel session") }
-        }
-        if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
-            if(session.activeSlot != null) OutlinedButton(onClick = { guard {
-                command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) captureWork() }
-            } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Stop and save work") }
-            else Button(onClick = { guard(captureWork) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save work / return point") }
-        }
-        if (session.kind == SessionKind.FOCUS && !session.reviewed && (session.activeSlot != null || finished)) nextStepControls?.invoke()
-        if(editable) {
-            SectionTitle("Notebook", "Optional")
-            if(staleNote) {
-                Text("This note changed elsewhere. Reload it before saving your draft.", color = EmberColors.Gold)
-                TextButton(onClick = { title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note }) { Text("Reload saved note") }
+            if(session.activeSlot != null) {
+                FocusActionButton(
+                    paused = session.status == SessionStatus.PAUSED,
+                    onToggle = { command(if(session.status == SessionStatus.PAUSED) SessionCommand.Resume(session.id,session.generation) else SessionCommand.Pause(session.id,session.generation)) {} },
+                    enabled = !saving,
+                    motionEnabled = motionEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = { guard { confirmCancel = true } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Cancel session") }
             }
-            Text("Saved with this task. Add a topic now and return to it later.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(title, { if(it.length <= 120) title = it }, label = { Text("Topic title (optional)") },
-                placeholder = { Text("Gradient descent") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true, enabled = !saving)
-            OutlinedTextField(note, { if(it.length <= 2000) note = it }, label = { Text("Session note (optional)") },
-                placeholder = { Text("Learned…\nBlocked by…\nNext step…") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 4, enabled = !saving,
-                supportingText = { Text("${note.length} / 2,000 · ${if(dirty) "Unsaved changes" else "Saved"}") })
-            OutlinedButton(onClick = { save() }, enabled = dirty && !saving && !staleNote, modifier = Modifier.fillMaxWidth()) { Text(if(saving) "Saving…" else "Save to notebook") }
-        } else if(session.title.isNotBlank() || session.note.isNotBlank()) {
-            SectionTitle("Notebook")
-            if(session.title.isNotBlank()) Text(session.title, style = MaterialTheme.typography.titleLarge)
-            if(session.note.isNotBlank()) Text(session.note, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        }
-        if(finished && !session.reviewed) {
-            if(session.kind == SessionKind.FOCUS && !task.archived) {
-                Button(onClick = { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 52.dp)) { Text("Complete task today") }
-                Text("This credits today once. The session alone doesn't change your streak.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
+                if(session.activeSlot != null) OutlinedButton(onClick = { guard {
+                    command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) captureWork() }
+                } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Stop and save work") }
+                else Button(onClick = { guard(captureWork) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save work / return point") }
             }
-            OutlinedButton(onClick = { guard { command(SessionCommand.Review(session.id,false)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if(session.kind == SessionKind.BREAK) "Close break" else "Close without check-in") }
+            if (session.kind == SessionKind.FOCUS && !session.reviewed && (session.activeSlot != null || finished)) nextStepControls?.invoke()
+            if(editable) {
+                SectionTitle("Notebook", "Optional")
+                if(staleNote) {
+                    Text("This note changed elsewhere. Reload it before saving your draft.", color = EmberColors.Gold)
+                    TextButton(onClick = { title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note }) { Text("Reload saved note") }
+                }
+                Text("Saved with this task. Add a topic now and return to it later.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(title, { if(it.length <= 120) title = it }, label = { Text("Topic title (optional)") },
+                    placeholder = { Text("Gradient descent") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true, enabled = !saving)
+                OutlinedTextField(note, { if(it.length <= 2000) note = it }, label = { Text("Session note (optional)") },
+                    placeholder = { Text("Learned…\nBlocked by…\nNext step…") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 4, enabled = !saving,
+                    supportingText = { Text("${note.length} / 2,000 · ${if(dirty) "Unsaved changes" else "Saved"}") })
+                OutlinedButton(onClick = { save() }, enabled = dirty && !saving && !staleNote, modifier = Modifier.fillMaxWidth()) { Text(if(saving) "Saving…" else "Save to notebook") }
+            } else if(session.title.isNotBlank() || session.note.isNotBlank()) {
+                SectionTitle("Notebook")
+                if(session.title.isNotBlank()) Text(session.title, style = MaterialTheme.typography.titleLarge)
+                if(session.note.isNotBlank()) Text(session.note, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            }
+            if(finished && !session.reviewed) {
+                if(session.kind == SessionKind.FOCUS && !task.archived) {
+                    Button(onClick = { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 52.dp)) { Text("Complete task today") }
+                    Text("This credits today once. The session alone doesn't change your streak.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
+                OutlinedButton(onClick = { guard { command(SessionCommand.Review(session.id,false)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if(session.kind == SessionKind.BREAK) "Close break" else "Close without check-in") }
+            }
+            if(finished && session.kind == SessionKind.FOCUS && !task.archived) {
+                TextButton(onClick = { guard { startBreak() } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Take a 10-minute break") }
+            }
+            if(finished && session.kind == SessionKind.BREAK && !task.archived) {
+                Button(onClick = startFocus, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start another focus session") }
+            }
+            Spacer(Modifier.height(32.dp))
         }
-        if(finished && session.kind == SessionKind.FOCUS && !task.archived) {
-            TextButton(onClick = { guard { startBreak() } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Take a 10-minute break") }
-        }
-        if(finished && session.kind == SessionKind.BREAK && !task.archived) {
-            Button(onClick = startFocus, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start another focus session") }
-        }
-        Spacer(Modifier.height(32.dp))
     }
     if(confirmCancel) AlertDialog(onDismissRequest = { confirmCancel = false }, title = { Text("Cancel this session?") },
         text = { Text("Elapsed work and saved notebook notes stay in history. No streak credit is added.") },

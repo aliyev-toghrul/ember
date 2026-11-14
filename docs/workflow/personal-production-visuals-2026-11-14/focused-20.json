@@ -1,0 +1,28 @@
+{
+  "baseline": "5d494b7",
+  "worktree": "/home/jowker/Projects/ember-worktrees/codex-phone-usage",
+  "source_sha256": {
+    "app/src/test/java/dev/toghrul/ember/data/FocusAppearancePreferencesTest.kt": "71f4912c52ec11b1db587687aa583e4f919f1a1fef43d894438e371bba14edb6",
+    "app/src/main/java/dev/toghrul/ember/data/FocusAppearancePreferences.kt": "e1bbf59dc4c57c00974a77563d96d5ce81670686557ab842c7145f8ba5a3206a",
+    "app/src/main/java/dev/toghrul/ember/ui/focus/FocusAppearance.kt": "a3c36a0cc3973147377947add8b00e1e2399c46399d688ae1394f02313800e82",
+    "app/src/main/java/dev/toghrul/ember/ui/focus/FocusVisuals.kt": "2217be8989a3f22a8b3c6d9ba8fcfc0c615eafbbf6de0ac920a57fc15a1a470b",
+    "app/src/debug/java/dev/toghrul/ember/ui/focus/FocusVisualPreviews.kt": "b62e0c8570c0d2d7218b622492ae326b119cb0a7fd4df9b1e9b20457c5762ac1",
+    "app/src/main/java/dev/toghrul/ember/ui/Theme.kt": "2dc7d0eec279ad5c175b9f8120919f737e4e3b041634783faa29e469cc964f00",
+    "app/src/main/java/dev/toghrul/ember/ui/FocusScreen.kt": "490ed20ad989d598e71830ae21009079e188ed538d0aa55d15f8dbfa1cb37a62",
+    "app/src/main/java/dev/toghrul/ember/ui/TodayScreen.kt": "de22b5d51bf17174eaece8f83d2dcf03feb7af5fae5c10bb13be32678e0cc9f8",
+    "app/src/test/java/dev/toghrul/ember/FocusIntegrationTest.kt": "367b40eb2b91e924c883f7242ce40b586f1c6a74110c16b0ae4fae7a66db1483",
+    "app/src/test/java/dev/toghrul/ember/UiRenderTest.kt": "697038f3106f0420a14e8a41e0ef12eddc9962906c42efee6bc5db6f0b2fc6be"
+  },
+  "command": "./gradlew testDebugUnitTest --tests dev.toghrul.ember.FocusIntegrationTest --tests dev.toghrul.ember.data.FocusAppearancePreferencesTest --tests dev.toghrul.ember.UsageIndependenceTest --tests dev.toghrul.ember.domain.SessionRulesTest --tests dev.toghrul.ember.data.SessionStoreTest --offline --no-daemon --max-workers=1",
+  "exit_code": 0,
+  "duration": "5m31s including recompilation",
+  "tests": 20,
+  "failures": 0,
+  "errors": 0,
+  "source_review": "Independent scoped read-only review found no regressions; no runtime/device claim. Parent inspected generated Today/Focus screenshots and corrected clipping.",
+  "limits": [
+    "Robolectric native graphics, not emulator",
+    "No full-version or native acceptance yet",
+    "UiRenderTest/lint/APK running separately"
+  ]
+}

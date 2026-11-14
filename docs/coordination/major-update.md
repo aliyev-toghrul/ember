@@ -1,5 +1,11 @@
 # Ember major update coordination
 
+## Current ownership — 2026-11-14 single-lead takeover
+
+The current user request supersedes the older separate manager/builder ownership below. A single primary Codex owns architecture, implementation, integration and heavy local checks in `codex-phone-usage`. Old Ember_Builder remains stopped (last completed stop confirmed read-only); it must not be restarted. Short-lived read-only data inventory and Focus source review completed; neither edited files or ran heavy tools. The untracked `scripts/__pycache__/` and existing AVD/data remain preserved.
+
+User approved proceeding with a dark blue/black fancy native design and delegated practical personal-version data policies. Scope includes original calendar/laptop/transfer work, not just S1; see the [current plan](../superpowers/plans/2026-11-14-personal-production.md) and [design](../superpowers/specs/2026-11-14-production-design.md). First native visual slice passed local focused/navigation tests, lint/debug assembly and signer comparison; native acceptance and full-version release remain pending. Main remains unchanged. Earlier assignments below are historical evidence, not a current instruction to wait for another manager or builder.
+
 Documentation reconciliation is authorized after the user’s textual resume request. Full next-version scope and design remain pending; this is not an S1-only release or authorization to restart verification.
 
 Small task board. Companion manages scope/review; CODEX is the sole S1 builder after the November14 resume. AGY is unavailable. Historical Assignment1 evidence below remains documentation-only. No main merge is authorized.

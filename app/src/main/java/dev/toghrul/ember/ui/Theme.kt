@@ -9,14 +9,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object EmberColors {
-    val Background = Color(0xFF101113)
-    val Surface = Color(0xFF1B1D20)
-    val Raised = Color(0xFF24262A)
-    val Border = Color(0xFF383B41)
-    val Text = Color(0xFFF2EFE9)
-    val Muted = Color(0xFFA5A7AD)
+    val Background = Color(0xFF080D18)
+    val Surface = Color(0xFF101B2E)
+    val Raised = Color(0xFF1B2A42)
+    val Border = Color(0xFF35465F)
+    val Text = Color(0xFFF1F4FA)
+    val Muted = Color(0xFFACB9CD)
     val Orange = Color(0xFFFF7A38)
     val Gold = Color(0xFFFFD29A)
+    val Blue = Color(0xFFA8C7FA)
     val Green = Color(0xFFAACFB1)
     val Error = Color(0xFFFFB4AB)
     val Accents = listOf(Orange, Color(0xFFB8B1EC), Color(0xFF9EC6DB), Green, Gold)
@@ -28,9 +29,9 @@ fun EmberTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = EmberColors.Orange, onPrimary = EmberColors.Background,
-            primaryContainer = Color(0xFF3B2A22), onPrimaryContainer = EmberColors.Gold,
+            primaryContainer = Color(0xFF382A26), onPrimaryContainer = EmberColors.Gold,
             secondary = EmberColors.Gold, onSecondary = EmberColors.Background,
-            secondaryContainer = Color(0xFF3B2A22), onSecondaryContainer = EmberColors.Gold,
+            secondaryContainer = Color(0xFF382A26), onSecondaryContainer = EmberColors.Gold,
             tertiaryContainer = EmberColors.Raised, onTertiaryContainer = EmberColors.Text,
             background = EmberColors.Background, onBackground = EmberColors.Text,
             surface = EmberColors.Surface, onSurface = EmberColors.Text,
@@ -40,7 +41,7 @@ fun EmberTheme(content: @Composable () -> Unit) {
             surfaceContainerLow = EmberColors.Surface,
             surfaceContainer = EmberColors.Surface,
             surfaceContainerHigh = EmberColors.Raised,
-            surfaceContainerHighest = Color(0xFF303237),
+            surfaceContainerHighest = Color(0xFF283B56),
         ),
         typography = Typography(
             headlineLarge = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),

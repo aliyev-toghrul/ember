@@ -1,0 +1,13 @@
+{
+  "command": "./gradlew testDebugUnitTest --tests dev.toghrul.ember.UiRenderTest lintDebug assembleDebug --offline --no-daemon --max-workers=1",
+  "exit_code": 0,
+  "duration": "3m42s",
+  "ui_render_tests": 1,
+  "ui_render_failures": 0,
+  "lint_errors": 0,
+  "lint_warnings": 13,
+  "lint_information": 1,
+  "debug_apk_sha256": "378cfe4298acbb6ddeb009130d281e1641adadf8adf9a1067fbb1d43c1391afb",
+  "release": false,
+  "native_runtime": "not performed"
+}

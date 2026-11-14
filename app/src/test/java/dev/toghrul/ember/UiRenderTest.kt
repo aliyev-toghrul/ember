@@ -36,6 +36,11 @@ import java.time.Duration
 @Config(sdk = [28], qualifiers = "w393dp-h852dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UiRenderTest {
+    @org.junit.Before fun staticRenderFixtures() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        android.provider.Settings.Global.putFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    }
+
     @get:Rule val navigationErrors = ErrorCollector()
     @Test fun applicationStartsAndRendersDashboard() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
