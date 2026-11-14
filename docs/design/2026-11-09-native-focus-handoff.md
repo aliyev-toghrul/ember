@@ -232,3 +232,9 @@ Native acceptance must verify day/night appearance, selected/disabled semantics,
 AGY is unavailable under the November14 workflow. Companion owns this documentation review; CODEX owns S1 usage coding and heavy verification. Focus code corrections/integration will be assigned to CODEX after the S1 review; no second writer or simultaneous local heavy operation is needed.
 
 The November14 Focus source correction is a small Companion-owned parallel task while CODEX implements S1. Its exact source commit/CI is reported in the coordination artifact after verification. No local Gradle/emulator operation is run concurrently with S1. These components remain unintegrated into FocusScreen.
+
+### November14 source verification
+
+Correction commit `33bfc2035e34b59d424cfd1c7751f4c0f48b07dd` passed [CI43581888797](https://github.com/aliyev-toghrul/ember/actions/runs/43581888797): unit tests, Android lint, debug assembly and artifact upload. This proves the branch gates, including compilation of debug fixtures; it does not prove the new focus indicator or enlarged-text layouts on a running device. Native interaction checks above remain pending.
+
+Calculated from the opaque enabled sRGB tokens in Theme.kt, relative-luminance ratios are13.21:1 for Pause text on Raised,7.28:1 for Resume text on Orange, and7.02:1 for Muted text on Surface. These source-color calculations replace the earlier unsupported ratios; disabled/composited colors and device rendering were not measured.
