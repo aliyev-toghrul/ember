@@ -69,6 +69,21 @@ class CalendarFlowTest {
             await("Today opens") { has("Today") && has("Calendar") }
             clickText("Calendar")
             await("Current calendar opens") { has("Previous month") }
+            await("Initial current month finishes loading") {
+                val state=ViewModelProvider(activity)[DayViewModel::class.java].month.value
+                state.data?.month==YearMonth.from(today) && !state.loading
+            }
+            activity.onBackPressedDispatcher.onBackPressed()
+            await("Today is available for a new completion") {has("Complete today")}
+            clickText("Complete today")
+            await("Completion is saved outside the calendar") {
+                ViewModelProvider(activity)[EmberViewModel::class.java].state.value.completions.any {it.taskId=="calendar-fixture" && it.date==today.toString()}
+            }
+            clickText("Calendar")
+            await("Reopening refreshes cached core records") {
+                val state=ViewModelProvider(activity)[DayViewModel::class.java].month.value
+                !state.loading && state.data?.markers?.get(today)?.completions==1
+            }
             clickText("Previous month")
             await("Stored month marker loads") {
                 val state = ViewModelProvider(activity)[DayViewModel::class.java].month.value

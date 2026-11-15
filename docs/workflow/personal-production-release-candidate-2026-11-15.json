@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-15",
+  "version": "0.5.0",
+  "versionCode": 6,
+  "tests": 5,
+  "failures": 0,
+  "suites": [
+    {
+      "name": "dev.toghrul.ember.CalendarFlowTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T09:24:36",
+      "hostname": "archlinux",
+      "time": "18.678"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageViewModelTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T09:25:07",
+      "hostname": "archlinux",
+      "time": "11.203"
+    },
+    {
+      "name": "dev.toghrul.ember.data.DayRepositoryTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T09:24:56",
+      "hostname": "archlinux",
+      "time": "9.001"
+    }
+  ],
+  "builds": {
+    "candidate": "focused5+assembleDebug SUCCESS4m10s",
+    "physicalCandidates": "assembleDebug+assembleVerification SUCCESS4m50s"
+  },
+  "artifacts": {
+    "debug": {
+      "sha256": "e973afa11d41fcc36f04467a41776ea2bb92759f583b5788362672794479993a",
+      "bytes": 11941017
+    },
+    "verification": {
+      "sha256": "5d0e5c55bb9a08e5d44346c529a6ae079a0183daf3450a6ed9841e2016d6ec5e",
+      "bytes": 11103097
+    }
+  },
+  "scope": "Phone version; separateusageexportremoved; laptop/syncdeferred byuser",
+  "native": "PhysicalAndroid14 authorized; existing0.4/schema4 privatebackup verified; installedcertificate matchescandidate; separatefreshverificationapp installed. Runtime/updateproofpending."
+}

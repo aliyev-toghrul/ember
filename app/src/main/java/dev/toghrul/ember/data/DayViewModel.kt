@@ -37,13 +37,14 @@ class DayViewModel(application:Application):AndroidViewModel(application) {
 
     fun open(month:YearMonth,day:LocalDate,device:String?,force:Boolean=false) {
         val next=Selection(month,day,ZoneId.systemDefault(),device)
+        val refreshCore=force || !opened
         val changed=selection!=next || !opened
         if(!changed && !force && monthMutable.value.error==null && coreMutable.value.error==null && usageMutable.value.error==null) return
         selection=next;opened=true;serial++
         val ticket=serial
         monthJob?.cancel();dayJob?.cancel();usageJob?.cancel()
         val cachedMonth=monthMutable.value.data?.takeIf {it.month==month && it.zoneId==next.zone.id}
-        if(cachedMonth==null || force || monthMutable.value.loading || monthMutable.value.error!=null) {
+        if(cachedMonth==null || refreshCore || monthMutable.value.loading || monthMutable.value.error!=null) {
             monthMutable.value=DayMonthState(cachedMonth,true)
             monthJob=viewModelScope.launch {
                 try {
@@ -54,7 +55,7 @@ class DayViewModel(application:Application):AndroidViewModel(application) {
             }
         } else monthMutable.value=DayMonthState(cachedMonth,false)
         val cachedDay=coreMutable.value.takeIf {it.day==day && it.zoneId==next.zone.id}?.data
-        if(cachedDay==null || force || coreMutable.value.loading || coreMutable.value.error!=null) {
+        if(cachedDay==null || refreshCore || coreMutable.value.loading || coreMutable.value.error!=null) {
             coreMutable.value=DayCoreState(day,next.zone.id,cachedDay)
             dayJob=viewModelScope.launch {
                 try {

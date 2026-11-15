@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <application android:theme="@style/Theme.Ember" android:label="Ember"
+    <application android:theme="@style/Theme.Ember" android:label="${appLabel}"
         android:icon="@drawable/ic_ember" android:roundIcon="@drawable/ic_ember"
         android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">

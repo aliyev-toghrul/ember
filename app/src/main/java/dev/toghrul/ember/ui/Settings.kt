@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.toghrul.ember.BuildConfig
 import dev.toghrul.ember.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +97,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
         }
         item {
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Text("Ember 0.3.0", style = MaterialTheme.typography.titleMedium)
+            Text("Ember ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Text("A little progress, every day.", Modifier.padding(top = 4.dp), color = EmberColors.Muted)
             Text("Offline • No account • No analytics", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
         }
