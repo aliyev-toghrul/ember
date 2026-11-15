@@ -5,6 +5,8 @@ import dev.toghrul.ember.domain.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import java.util.UUID
 
 /** UTC windows and source control share Room's transaction; core snapshots never contain usage. */
@@ -23,6 +25,7 @@ class UsageStore(private val db: EmberDatabase,private val deviceId: String,priv
         dao.saveSource(source);source
     }
     suspend fun source(): UsageSourceRecord = requireNotNull(dao.source(deviceId)) { "Usage source not initialized" }
+    fun changes()=dao.observeSource(deviceId).filterNotNull().distinctUntilChanged()
     /** The OS permission and the user's collection choice are separate controls. */
     suspend fun reconcileAccess(access: UsageAccess,atMs: Long): UsageSourceRecord = db.withTransaction {
         val old=source()

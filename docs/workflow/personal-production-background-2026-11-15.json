@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-15",
+  "baseline": "aa521dc5d619ce97e8a4e8891842faf18724fb66",
+  "tests": 19,
+  "failures": 0,
+  "suites": [
+    {
+      "name": "dev.toghrul.ember.data.UsageBackgroundTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:48:36",
+      "hostname": "archlinux",
+      "time": "9.645"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageRepositoryTest",
+      "tests": "13",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:48:47",
+      "hostname": "archlinux",
+      "time": "9.684"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageViewModelTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:48:58",
+      "hostname": "archlinux",
+      "time": "6.984"
+    }
+  ],
+  "command": "testDebugUnitTest --tests UsageBackgroundTest --tests UsageViewModelTest --tests UsageRepositoryTest --no-daemon --max-workers=1",
+  "result": "BUILD SUCCESSFUL in 3m32s",
+  "dependency": "androidx.work:work-runtime/work-testing2.12.0; official release and AAR minCompileSdk35/minAGP8.6/Kotlin2.1.20/Room2.7.0 verified before adding. App AGP8.9.2,Kotlin2.1.20,Room2.7.1 remain compatible.",
+  "apkForThisSlice": false,
+  "nativeAcceptance": false
+}

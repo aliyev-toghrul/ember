@@ -17,9 +17,8 @@ interface UsagePreferences { fun read():UsageSettings; fun write(value:UsageSett
 
 /** A selected day projected from the durable archive. Collection is independent of selection. */
 class UsageRepository private constructor(private val reader:UsageReader,private val store:UsageStore,
-    private val clock:()->ClockReading,initial:UsageSourceRecord) {
+    private val clock:()->ClockReading,initial:UsageSourceRecord,private val collector:UsageCollector) {
     private var source=initial
-    private val collector=UsageCollector(reader,store,clock)
     private val control=Mutex()
     private var version=0L
     private val initialTime=clock().wallMs
@@ -31,9 +30,28 @@ class UsageRepository private constructor(private val reader:UsageReader,private
     val collectionEnabled get()=source.enabled
 
     companion object {
-        suspend fun create(reader:UsageReader,store:UsageStore,clock:()->ClockReading):UsageRepository =
-            UsageRepository(reader,store,clock,store.maintainRetention())
+        suspend fun create(reader:UsageReader,store:UsageStore,clock:()->ClockReading,
+            collector:UsageCollector=UsageCollector(reader,store,clock)):UsageRepository =
+            UsageRepository(reader,store,clock,store.maintainRetention(),collector)
     }
+    fun sourceChanges()=store.changes()
+    suspend fun reloadArchive()=control.withLock {
+        try {
+            source=withContext(Dispatchers.IO){store.source()}
+            if(mutable.value.request.deviceId!=source.deviceId) {
+                mutable.value=UsagePanelState(mutable.value.request,UsageAccess.UNSUPPORTED,problem=UsageProblem(UsageProblemCode.UNSUPPORTED))
+                return@withLock
+            }
+            val access=if(!source.enabled) UsageAccess.OFF else withContext(Dispatchers.IO){reader.access()}
+            val running=mutable.value.refresh==UsageRefresh.RUNNING
+            val problem=if(access!=UsageAccess.GRANTED) accessProblem(access)
+                else source.lastProblem?.let { UsageProblem(UsageProblemCode.valueOf(it),true) }
+            publish(mutable.value.request,access,problem)
+            if(running) mutable.value=mutable.value.copy(refresh=UsageRefresh.RUNNING)
+        } catch(e:CancellationException){throw e}
+        catch(_:Exception){storeFailed()}
+    }
+    fun reportArchiveUnavailable()=storeFailed()
     suspend fun setCollectionEnabled(enabled:Boolean):Boolean = control.withLock {
         version++
         try {

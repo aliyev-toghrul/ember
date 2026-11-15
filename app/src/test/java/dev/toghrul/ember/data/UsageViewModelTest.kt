@@ -21,7 +21,7 @@ class UsageViewModelTest {
         val app=ApplicationProvider.getApplicationContext<Application>()
         val attempts=AtomicInteger()
         val db=Room.inMemoryDatabaseBuilder(app,EmberDatabase::class.java).build()
-        val model=UsageViewModel(app) {
+        val model=UsageViewModel(app,{}) {
             if(attempts.incrementAndGet()==1) error("temporary preferences failure")
             val reader=object:UsageReader {
                 override fun access()=UsageAccess.GRANTED

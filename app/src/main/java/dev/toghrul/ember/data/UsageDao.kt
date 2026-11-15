@@ -1,10 +1,12 @@
 package dev.toghrul.ember.data
 
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UsageDao {
     @Query("SELECT * FROM usage_sources WHERE deviceId=:device") suspend fun source(device: String): UsageSourceRecord?
+    @Query("SELECT * FROM usage_sources WHERE deviceId=:device") fun observeSource(device:String):Flow<UsageSourceRecord?>
     @Query("SELECT * FROM usage_sources WHERE localSlot=1") suspend fun localSource(): UsageSourceRecord?
     @Query("SELECT * FROM usage_sources") suspend fun sources(): List<UsageSourceRecord>
     @Upsert suspend fun saveSource(value: UsageSourceRecord)
