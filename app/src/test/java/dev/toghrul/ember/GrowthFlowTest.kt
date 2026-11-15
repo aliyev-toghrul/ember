@@ -32,6 +32,11 @@ import java.time.Duration
 @Config(sdk=[28], qualifiers="w393dp-h852dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GrowthFlowTest {
+    @org.junit.Before fun staticRenderFixture() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        android.provider.Settings.Global.putFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    }
+
     private val frame by lazy { Bitmap.createBitmap(786,1704,Bitmap.Config.ARGB_8888) }
     private lateinit var activity: MainActivity
     private lateinit var model: EmberViewModel
