@@ -51,5 +51,11 @@
     }
   },
   "scope": "Phone version; separateusageexportremoved; laptop/syncdeferred byuser",
-  "native": "PhysicalAndroid14 authorized; existing0.4/schema4 privatebackup verified; installedcertificate matchescandidate; separatefreshverificationapp installed. Runtime/updateproofpending."
+  "native": "PhysicalAndroid14: fresh separate synthetic app task/completion/calendar, Focus pause/resume/day/night/notebook/dirty-back passed. Actual0.4\u21920.5 same-signer in-place install succeeded, original private backup retained. First-launch migration/core comparison and remaining native checks pending; no full release acceptance.",
+  "source": "5a730b465f652060eb94f0ac13191c80d6b14704",
+  "finalCI": {
+    "run": 43700907176,
+    "conclusion": "success",
+    "gates": "helpers14/full unit/lint/debug APK/upload"
+  }
 }

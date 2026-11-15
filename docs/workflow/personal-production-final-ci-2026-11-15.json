@@ -1,0 +1,15 @@
+{
+  "source": "5a730b465f652060eb94f0ac13191c80d6b14704",
+  "run": 43700907176,
+  "conclusion": "success",
+  "url": "https://github.com/aliyev-toghrul/ember/actions/runs/43700907176",
+  "gates": [
+    "helper regression checks",
+    "full testDebugUnitTest",
+    "lintDebug",
+    "assembleDebug",
+    "APK artifact upload"
+  ],
+  "localArtifactSha256": "e973afa11d41fcc36f04467a41776ea2bb92759f583b5788362672794479993a",
+  "artifactSigning": "CI uses disposable key; locally signed artifact is installed/delivered"
+}
