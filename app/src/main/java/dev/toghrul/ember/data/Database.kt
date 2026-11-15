@@ -20,6 +20,22 @@ abstract class EmberDao {
     abstract suspend fun tasks(): List<TaskRecord>
     @Query("SELECT * FROM completions ORDER BY date, taskId")
     abstract suspend fun completions(): List<CompletionRecord>
+    @Query("SELECT id,name FROM tasks") abstract suspend fun dayTaskNames():List<DayTaskName>
+    @Query("SELECT date,COUNT(*) AS count FROM completions WHERE date>=:first AND date<:next GROUP BY date")
+    abstract suspend fun dayCompletionCounts(first:String,next:String):List<DayCompletionCount>
+    @Query("SELECT * FROM completions WHERE date=:day ORDER BY taskId LIMIT 10001") abstract suspend fun dayCompletions(day:String):List<CompletionRecord>
+    @Query("SELECT startedAtMs FROM sessions WHERE kind='FOCUS' AND startedAtMs>=:start AND startedAtMs<:end LIMIT 100001")
+    abstract suspend fun daySessionTimes(start:Long,end:Long):List<Long>
+    @Query("SELECT savedAtMs FROM work_records WHERE savedAtMs>=:start AND savedAtMs<:end LIMIT 100001")
+    abstract suspend fun dayWorkTimes(start:Long,end:Long):List<Long>
+    @Query("SELECT reviewedAtMs FROM recall_attempts WHERE reviewedAtMs>=:start AND reviewedAtMs<:end LIMIT 100001")
+    abstract suspend fun dayRecallTimes(start:Long,end:Long):List<Long>
+    @Query("SELECT * FROM sessions WHERE kind='FOCUS' AND startedAtMs>=:start AND startedAtMs<:end ORDER BY startedAtMs,id LIMIT 10001")
+    abstract suspend fun daySessions(start:Long,end:Long):List<SessionRecord>
+    @Query("SELECT * FROM work_records WHERE savedAtMs>=:start AND savedAtMs<:end ORDER BY savedAtMs,sessionId LIMIT 10001")
+    abstract suspend fun dayWork(start:Long,end:Long):List<WorkRecord>
+    @Query("SELECT * FROM recall_attempts WHERE reviewedAtMs>=:start AND reviewedAtMs<:end ORDER BY reviewedAtMs,id LIMIT 10001")
+    abstract suspend fun dayRecall(start:Long,end:Long):List<RecallAttemptRecord>
     @Upsert abstract suspend fun saveTask(task: TaskRecord)
     @Insert abstract suspend fun saveCategory(category: CategoryRecord)
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun complete(completion: CompletionRecord)

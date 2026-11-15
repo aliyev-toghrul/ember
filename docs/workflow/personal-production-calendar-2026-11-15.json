@@ -1,0 +1,50 @@
+{
+  "tests": 10,
+  "failures": 0,
+  "suites": [
+    {
+      "name": "dev.toghrul.ember.CalendarFlowTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T08:39:56",
+      "hostname": "archlinux",
+      "time": "15.049"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageViewModelTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T08:40:29",
+      "hostname": "archlinux",
+      "time": "6.868"
+    },
+    {
+      "name": "dev.toghrul.ember.data.DayRepositoryTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T08:40:12",
+      "hostname": "archlinux",
+      "time": "6.812"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageBackgroundTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T08:40:20",
+      "hostname": "archlinux",
+      "time": "7.856"
+    }
+  ],
+  "result": "BUILD SUCCESSFUL in2h35m26s wall",
+  "hostSuspend": "systemd-suspend journal confirms10:11:40\u201312:38:52 Asia/Baku; included in wall time",
+  "postTestEdits": "two reviewed P2 error-flow fixes: terminal month error spinner and same-day retry early return; compile/retest to be combined with final integration",
+  "nativeGuest": false
+}

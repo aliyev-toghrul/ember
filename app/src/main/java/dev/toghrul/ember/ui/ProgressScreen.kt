@@ -16,7 +16,7 @@ import dev.toghrul.ember.domain.*
 
 @Composable
 fun ProgressScreen(state: EmberState, model: EmberViewModel, error: String?, start: (String) -> Unit,
-    openWork: (String) -> Unit, openTask: (String) -> Unit, leaderboard: () -> Unit) {
+    openWork: (String) -> Unit, openTask: (String) -> Unit, leaderboard: () -> Unit,calendar:(()->Unit)?=null) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var createFor by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -31,6 +31,7 @@ fun ProgressScreen(state: EmberState, model: EmberViewModel, error: String?, sta
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { ScreenHeader(if (outcome == null) "Progress" else "Your roadmap", back = if (outcome == null) null else ({ selected = null })) }
         if (outcome == null) {
+            if(calendar!=null) item {TextButton(onClick=calendar){Text("Calendar and day insights")}}
             item { Text("Your work, its results, and where to go next.", color = EmberColors.Muted) }
             items(state.growth.outcomes, key = { it.id }) { o ->
                 val owner = state.tasks.firstOrNull { it.id == o.taskId }

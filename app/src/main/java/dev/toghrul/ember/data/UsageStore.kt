@@ -348,32 +348,4 @@ class UsageStore(private val db: EmberDatabase,private val deviceId: String,priv
             read.maxOfOrNull { it.endMs },source.retainedFromMs,(gaps.map { it.reason }+uncertain.map { it.reason }).toSet())
         UsageDayData(source.descriptor(),range,apps,unionDuration(records.map { UsageRange(it.startMs,it.endMs) },range),coverage)
     }
-
-    /** One consistent archive snapshot. Encoding and destination IO happen after this transaction. */
-    suspend fun exportSnapshot(selected: UsageRange): UsageExport = db.withTransaction {
-        prune()
-        val source=source()
-        val windows=dao.windowSpans(deviceId,selected.startMs,selected.endMs)
-        require(windows.size<=10_000) { "Usage export has too many windows." }
-        val intervals=dao.intervals(deviceId,selected.startMs,selected.endMs)
-        require(intervals.size<=UsageExportCodec.MAX_INTERVALS) { "Usage export exceeds 100,000 intervals." }
-        val grouped=intervals.groupBy { it.collectionEpochId to it.windowStartMs }
-        val exported=windows.map { key ->
-            // Keep large private replay payloads scoped to one window while building the portable snapshot.
-            val window=requireNotNull(dao.window(deviceId,key.collectionEpochId,key.windowStartMs))
-            val range=requireNotNull(intersectUsage(UsageRange(window.effectiveStartMs,window.effectiveEndMs),selected))
-            val meta=metadata(window)
-            UsageExportWindow(window.collectionEpochId,window.windowStartMs,range,window.capturedAtMs,window.checkedAtMs,
-                window.sourceRevision,window.algorithmVersion,
-                meta.readRanges.mapNotNull { intersectUsage(it,range) },
-                meta.unreadRanges.mapNotNull { gap -> intersectUsage(gap.range,range)?.let { gap.copy(range=it) } },
-                meta.uncertainRanges.mapNotNull { u -> intersectUsage(u.range,range)?.let { UsageExportUncertainty(it,u.reason,u.appId) } },
-                grouped[window.collectionEpochId to window.windowStartMs].orEmpty().mapNotNull { row ->
-                    intersectUsage(UsageRange(row.startMs,row.endMs),range)?.let { UsageExportInterval(row.packageName,it,row.provisional) }
-                })
-        }
-        UsageExport(exportedAtMs=clock().wallMs,selectedRange=selected,sources=listOf(UsageExportSource(
-            source.deviceId,source.displayName,source.kind,source.collectorId,source.metricId,source.revision,source.retainedFromMs,exported)))
-    }
-
 }

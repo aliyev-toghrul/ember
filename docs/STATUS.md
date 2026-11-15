@@ -1,5 +1,11 @@
 # Ember current status
 
+## Confirmed release scope — 2026-11-15
+
+User selected cutting separate usage export and deferring laptop capture/transfer/sync to later versions. Ship the native phone version with approved dark design, existing habits/focus/notes/reminders/Progress/Recall, calendar/day insights and optional durable phone usage/background collection. Keep strict core backup4; usage stays local and is not backed up by that format. Laptop prototypes are preserved under ignored .tooling/deferred-laptop-2026-11-15/ and are not shipping code. This user decision supersedes earlier full laptop/export scope below. Final signing/update/data/native checks remain required.
+
+Phone-only integration checkpoint: current calendar/day routes and error retries, resumed archive observation, and separate usage-export removal passed5focused tests plus lint/debug APK (0errors/13warnings/1info). Calendar native-graphics navigation/recreation/320dp2x and date/DST fixtures are included. [Exact current proof](workflow/personal-production-phone-scope-2026-11-15.json). Remaining work is final version metadata, exact-source CI, signing/update/data/native verification and personal APK delivery; no laptop/sync work remains in this release.
+
 ## Personal production version — single lead active (2026-11-15)
 
 Durable archive/export commit `aa521dc5d619ce97e8a4e8891842faf18724fb66` is pushed and exact [CI43681886186](https://github.com/aliyev-toghrul/ember/actions/runs/43681886186) passed helpers, full unit tests, lint, APK and upload gates. Native navy Today/Focus integration is committed, with persisted atmosphere and reactive reduced motion. Earlier GrowthFlow fixture failure was diagnosed and corrected; [UI/replay evidence](workflow/personal-production-ci-replay-2026-11-15.md).

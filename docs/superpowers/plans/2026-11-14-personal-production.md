@@ -7,6 +7,10 @@
 **Tech Stack:** Java17, Kotlin, Compose BOM2025.04.01, Room2.7.1, Android26–35; no unnecessary new dependencies.
 **Spec:** ../specs/2026-11-14-production-design.md; data invariants in 2026-11-09-major-update-data.md on design/major-update-data.
 
+## Scope reduction — user confirmed2026-11-15
+
+Remove separate usage export (inventory11). Defer all laptop capture/transfer/sync (inventory12) for later evaluation; preserve ignored prototypes only. Steps1–3 and applicable final phone acceptance remain. Step4 is removed from this release. Keep existing Progress/Recall and core backup, without further expansion. No Play Store publication. Continue directly to final phone integration/verification and delivery.
+
 ## Global constraints and review focus
 
 Preserve user data/signing and untracked cache; no destructive fallback/reset/AVD wipe. One Gradle worker or emulator, never both. Reuse prior green evidence for unchanged source only. Native checks remain distinct from Robolectric and CI. Test restore/recreation, deny/revoke/delete, midnight/zone shifts, duplicate/stale imports and interruption with dirty notes. SQL/Python fundamental exercises remain user-owned.

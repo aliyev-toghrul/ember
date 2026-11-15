@@ -101,7 +101,6 @@ class UsageViewModel internal constructor(application: Application,private val r
         viewModelScope.launch { ready()?.let { repo -> if (repo.clearUsage()) {collecting.value = false;reconcileBackground()} } }
     }
     fun settingsUnavailable() { repository?.reportSettingsUnavailable() }
-    suspend fun exportUsage(days: Int): ByteArray = (ready() ?: error("Phone activity is unavailable")).exportUsage(days)
     override fun onCleared() {
         observation?.cancel()
         archiveObservation?.cancel()

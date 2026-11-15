@@ -2,6 +2,12 @@
 
 Date: 2026-11-14. Lead: this single Codex conversation; previous builder remains stopped.
 
+## Final personal-release scope — user confirmed 2026-11-15
+
+User explicitly selected removing inventory11 (separate usage export) and12 (laptop capture/transfer/sync), with12 to be reconsidered in later versions. The shipping candidate is the phone app: approved dark native design, existing habits/tasks/focus/notes/reminders/Progress/Recall, durable calendar/day insights, and optional durable Android usage with background collection. Existing strict core backup/restore remains. No new feature work beyond that scope; finish integration, signing/update/data safety and native verification. Separate usage export is removed from UI/API/code; usage history stays local and outside core backup4.
+
+Laptop prototype sources are preserved only in ignored .tooling/deferred-laptop-2026-11-15/, outside shipping code. No laptop importer, schema6, sync backend or permanent service is part of this release. Music, SQL learning and Play Store publication remain deferred. Earlier full-scope sections below are historical and superseded by this confirmed scope.
+
 ## User direction and scope
 
 User approves proceeding with a fancy native design using dark blue, black and other dark colors, with selected light accents. Original sun/moon example is optional detail, not the product centerpiece. References 5 and 9 supply layered surfaces, typography and coordinated movement; no show-off 3D. Existing HTML is inspiration, not acceptance evidence. The user delegates practical policy decisions for this personal version; Play Store publication is later.

@@ -13,10 +13,35 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[28])
 class UsageViewModelTest {
+    @Test fun archiveControlsAreObservedOnlyWhileResumedAndReconciledOnReturn() {
+        val app=ApplicationProvider.getApplicationContext<Application>()
+        val db=Room.inMemoryDatabaseBuilder(app,EmberDatabase::class.java).build()
+        val clock={ClockReading(1000,1000,1)}
+        val usage=UsageStore(db,"phone",clock)
+        runBlocking {usage.ensureLocal(UsageSettings("phone"))}
+        val reader=object:UsageReader {
+            override fun access()=UsageAccess.GRANTED
+            override suspend fun read(request:UsageReadRequest):UsageReadResult=error("Archive observation must not query Android")
+            override fun label(packageName:String):String?=null
+        }
+        val model=UsageViewModel(app,{}) {UsageRepository.create(reader,usage,clock)}
+        val owner=ViewModelStore();owner.put("usage",model)
+        try {
+            model.onResume();await {model.state.value.problem?.code==UsageProblemCode.COLLECTION_OFF}
+            runBlocking {usage.setCollectionEnabled(true,2000)}
+            await {model.enabled.value}
+            model.onPause();pump()
+            runBlocking {usage.clearUsage(3000)}
+            repeat(3){pump()}
+            assertTrue(model.enabled.value)
+            model.onResume();await {!model.enabled.value && model.state.value.access==UsageAccess.OFF}
+        } finally {owner.clear();db.close()}
+    }
     @Test fun failedInitializationCanBeRetriedWithoutRebuildingAnAcceptedRepository() {
         val app=ApplicationProvider.getApplicationContext<Application>()
         val attempts=AtomicInteger()

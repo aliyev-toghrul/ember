@@ -9,6 +9,7 @@ interface UsageDao {
     @Query("SELECT * FROM usage_sources WHERE deviceId=:device") fun observeSource(device:String):Flow<UsageSourceRecord?>
     @Query("SELECT * FROM usage_sources WHERE localSlot=1") suspend fun localSource(): UsageSourceRecord?
     @Query("SELECT * FROM usage_sources") suspend fun sources(): List<UsageSourceRecord>
+    @Query("SELECT * FROM usage_sources ORDER BY localSlot DESC,displayName,deviceId") fun observeSources():Flow<List<UsageSourceRecord>>
     @Upsert suspend fun saveSource(value: UsageSourceRecord)
     @Upsert suspend fun saveWindow(value: UsageWindowRecord)
     @Insert suspend fun insertIntervals(value: List<UsageIntervalRecord>)

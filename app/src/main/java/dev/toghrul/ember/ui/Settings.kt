@@ -71,7 +71,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Your data stays with you.", style = MaterialTheme.typography.titleLarge)
-                    Text("This backup covers habits, focus, work and Recall. Usage is exported separately. Export before changing phones or uninstalling.",
+                    Text("This backup covers habits, focus, work and Recall. Usage history is not included. Export before changing phones or uninstalling.",
                         Modifier.padding(top = 8.dp, bottom = 16.dp), color = EmberColors.Muted)
                     Button(onClick = { exporter.launch("ember-${state.today}.json") }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }

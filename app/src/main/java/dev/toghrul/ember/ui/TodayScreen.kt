@@ -25,7 +25,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
     openWork: (String) -> Unit, progress: () -> Unit, recall: () -> Unit,
     addTask: () -> Unit, settings: () -> Unit, complete: (String, Boolean) -> Unit,
     usage: UsagePanelState? = null, refreshUsage: () -> Unit = {}, setupUsage: () -> Unit = {},
-    coreReadFailed: Boolean = false, retryCore: () -> Unit = {}) {
+    coreReadFailed: Boolean = false, retryCore: () -> Unit = {},calendar:(()->Unit)?=null,openUsageDay:(()->Unit)?=null) {
     val tasks = state.tasks.filter { !it.archived }
     val continuing = tasks.filter { task -> currentNextStep(task.id, state.nextSteps) != null || state.growth.outcomes.any { it.taskId == task.id && it.activeSlot == 1 } || state.growth.work.any { w -> w.savedAtMs != null && state.sessions.any { it.id == w.sessionId && it.taskId == task.id } } }
         .sortedByDescending { task -> state.sessions.filter { it.taskId == task.id }.maxOfOrNull { it.startedAtMs } ?: 0 }.take(3)
@@ -42,6 +42,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                     TextButton(onClick = settings) { Text("Settings") }
                 }
                 Text("Today", style = MaterialTheme.typography.headlineLarge, fontSize = 40.sp)
+                if(calendar!=null) TextButton(onClick=calendar) {Text("Calendar")}
                 if (tasks.isNotEmpty()) {
                     val done = tasks.count { statistics(it, state.completions, state.today).completedToday }
                     Spacer(Modifier.height(20.dp))
@@ -99,7 +100,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                 }
             }
         }
-        if (usage != null) item { UsageSummary(usage, refreshUsage, setupUsage) }
+        if (usage != null) item { UsageSummary(usage, refreshUsage, setupUsage,openUsageDay) }
         item { TextButton(onClick = progress) { Text("Explore your progress") } }
     }
 }

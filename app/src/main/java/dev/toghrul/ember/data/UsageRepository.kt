@@ -71,12 +71,6 @@ class UsageRepository private constructor(private val reader:UsageReader,private
     }
     suspend fun select(request:UsageRequest)=read(request,false)
     suspend fun refresh(request:UsageRequest)=read(request,true)
-    suspend fun exportUsage(days:Int):ByteArray = withContext(Dispatchers.IO) {
-        require(days in setOf(1,7,30)) { "Choose 1, 7 or 30 days of usage." }
-        val end=clock().wallMs
-        val selected=UsageRange(maxOf(0,end-days*24*USAGE_HOUR_MS),end)
-        UsageExportCodec.encode(store.exportSnapshot(selected))
-    }
     fun reportSettingsUnavailable() {
         mutable.value=mutable.value.copy(refresh=UsageRefresh.FAILED,problem=UsageProblem(UsageProblemCode.SETTINGS_UNAVAILABLE,true))
     }

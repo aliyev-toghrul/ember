@@ -27,6 +27,9 @@ import dev.toghrul.ember.data.*
 import dev.toghrul.ember.domain.*
 import dev.toghrul.ember.ui.*
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     var launchIntent by mutableStateOf<Intent?>(null)
@@ -42,6 +45,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null) {
     val usage: UsageViewModel = viewModel()
+    val days:DayViewModel=viewModel()
+    val monthState by days.month.collectAsStateWithLifecycle()
+    val dayCore by days.core.collectAsStateWithLifecycle()
+    val dayUsage by days.usage.collectAsStateWithLifecycle()
     val usageState by usage.state.collectAsStateWithLifecycle()
     val coreState by model.coreReadState.collectAsStateWithLifecycle()
     val state by model.state.collectAsStateWithLifecycle()
@@ -49,6 +56,12 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf("dashboard") }
     var screen by rememberSaveable { mutableStateOf("root") }
+    var calendarMonth by rememberSaveable {mutableStateOf(YearMonth.now().toString())}
+    var calendarDay by rememberSaveable {mutableStateOf(LocalDate.now().toString())}
+    var calendarDevice by rememberSaveable {mutableStateOf<String?>(null)}
+    var dayBack by rememberSaveable {mutableStateOf("calendar")}
+    val selectedMonth=runCatching {YearMonth.parse(calendarMonth)}.getOrElse {YearMonth.from(state.today)}
+    val selectedDate=runCatching {LocalDate.parse(calendarDay)}.getOrElse {state.today}
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var sessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var workOriginPrompt by rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,8 +93,14 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     LaunchedEffect(active?.id, active?.generation, now.elapsedMs) {
         if(active?.status == SessionStatus.RUNNING && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume() }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { usage.onPause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume();days.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { usage.onPause();days.onPause() }
+    LaunchedEffect(screen,calendarMonth,calendarDay,calendarDevice,state.today) {
+        if(screen=="calendar" || screen=="day") days.open(selectedMonth,selectedDate,calendarDevice) else days.close()
+    }
+    LaunchedEffect(state.tasks,state.completions,state.sessions,state.growth.work,state.growth.attempts) {
+        if(screen=="calendar" || screen=="day") days.refresh()
+    }
     LaunchedEffect(state.today, screen, tab) { if(screen == "root" && tab == "dashboard") usage.refresh(false) }
     val requestAlerts = rememberAlertPermissionRequest { model.resume() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); model.clearMessage() } }
@@ -89,7 +108,9 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
         if(screen == "work" && workTrail.isNotEmpty()) { sessionId = workTrail.last(); workTrail = workTrail.dropLast(1); return }
         if(screen == "work" && workBack == "recallPractice") promptId = workOriginPrompt
         if(screen == "workEditor") saved.removeState("workEditor:$sessionId:$promptId")
-        screen = when(screen) { "editor" -> editorBack; "detail" -> previousScreen; "focus" -> focusBack; "notebook" -> notebookBack; "prepare" -> "root"; "work" -> workBack; "workEditor" -> "work"; "recallEdit" -> recallBack; "recallPractice" -> "root"; else -> "root" } }
+        screen = when(screen) { "day"->dayBack;"calendar"->"root";"editor" -> editorBack; "detail" -> previousScreen; "focus" -> focusBack; "notebook" -> notebookBack; "prepare" -> "root"; "work" -> workBack; "workEditor" -> "work"; "recallEdit" -> recallBack; "recallPractice" -> "root"; else -> "root" } }
+    fun openCalendar() {calendarMonth=YearMonth.from(state.today).toString();calendarDay=state.today.toString();screen="calendar"}
+    fun openTodayDetails() {calendarMonth=YearMonth.from(state.today).toString();calendarDay=state.today.toString();dayBack="root";screen="day"}
     BackHandler(enabled = screen != "root" && screen != "focus") { back() }
     fun openTask(id: String) { if(screen != "detail") previousScreen = screen; selectedId = id; screen = "detail" }
     fun openSession(id: String) { if(screen != "focus") focusBack = screen; sessionId = id; screen = "focus" }
@@ -141,9 +162,30 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
             }
         }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            val key = when(screen) { "root" -> "root:$tab"; "focus" -> focusRouteKey(sessionId,state.sessions); "work", "workEditor", "recallEdit" -> "$screen:$sessionId:$promptId"; "recallPractice" -> "$screen:$promptId"; else -> "$screen:${selectedId.orEmpty()}" }
+            val key = when(screen) {"calendar"->"calendar:$calendarMonth";"day"->"day:$calendarDay:$calendarDevice"; "root" -> "root:$tab"; "focus" -> focusRouteKey(sessionId,state.sessions); "work", "workEditor", "recallEdit" -> "$screen:$sessionId:$promptId"; "recallPractice" -> "$screen:$promptId"; else -> "$screen:${selectedId.orEmpty()}" }
             saved.SaveableStateProvider(key) {
                 when(screen) {
+                    "calendar"->CalendarScreen(selectedMonth,selectedDate,state.today,
+                        monthState.data?.takeIf {it.month==selectedMonth && it.zoneId==ZoneId.systemDefault().id}?.markers.orEmpty(),
+                        monthState.loading || (monthState.error==null && (monthState.data?.month!=selectedMonth || monthState.data?.zoneId!=ZoneId.systemDefault().id)),
+                        monthState.error,
+                        {next ->
+                            if(next==selectedMonth) days.refresh() else {
+                                calendarMonth=next.toString()
+                                calendarDay=minOf(next.atDay(minOf(selectedDate.dayOfMonth,next.lengthOfMonth())),state.today).toString()
+                            }
+                        },{day->calendarDay=day.toString();dayBack="calendar";screen="day"},::back)
+                    "day"-> {
+                        val matching=dayCore.day==selectedDate && dayCore.zoneId==ZoneId.systemDefault().id
+                        val usageMatches=dayUsage.request.day==selectedDate && dayUsage.request.zoneId==ZoneId.systemDefault().id &&
+                            (calendarDevice==null || calendarDevice==dayUsage.request.deviceId)
+                        val visibleUsage=if(usageMatches) dayUsage else DayUsageState(dayUsage.request.copy(day=selectedDate,
+                            zoneId=ZoneId.systemDefault().id,deviceId=calendarDevice ?: dayUsage.request.deviceId),dayUsage.sources)
+                        DayDetailScreen(selectedDate,ZoneId.systemDefault().id,dayCore.data.takeIf {matching},dayCore.loading || !matching,
+                            dayCore.error.takeIf {matching},::back) {
+                            DayUsage(visibleUsage,{calendarDevice=it},days::refresh)
+                        }
+                    }
                     "prepare" -> if(selected != null) PrepareFocus(selected,state,::back) { first, expected, milestone -> start(selected, milestoneId = milestone, firstStep = first, expectedResult = expected) }
                     "work", "workEditor" -> {
                         val session = state.sessions.firstOrNull { it.id == sessionId }
@@ -200,9 +242,9 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                         }
                         Box(Modifier.weight(1f)) {
                             when(tab) {
-                                "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" })
+                                "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" },::openCalendar)
                                 "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
-                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead)
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails)
                             }
                         }
                     }
