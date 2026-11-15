@@ -26,6 +26,10 @@ Use the existing observed foreground/resumed estimate and explicit coverage/fres
 
 Calendar is reached from Today usage and Progress, preserving the three existing root tabs. Dates and sources switch without accepting stale results. Preserve completion literal dates; attribute legacy sessions to their start date with cumulative elapsed, not invented hourly allocations. Laptop collection is opt-in; default to local authenticated pairing/transfer or explicit files after inspecting installed host capabilities. Transport must be reconciled concretely before implementation; no speculative daemon, cloud, account or public port. Core personal data is never replaced by synthetic fixtures.
 
+## Verification boundary confirmed2026-11-15
+
+The user explicitly said: "skip the not needed parts. I do not need you to fully check all features." Finish with critical signed update/data preservation, targeted native checks and current full CI evidence; do not expand into exhaustive feature coverage. Report remaining physical/OEM/accessibility limits honestly. This instruction supersedes the earlier exhaustive native checklist below.
+
 ## Release acceptance
 
 All feature slices and native acceptance are required; S1 green CI is not release acceptance. Focused changed-behavior tests, populated migration/backup compatibility, final exact-source CI, deliberate owned-emulator verification, signer comparison against previous delivered APK, in-place update evidence and product-focused screenshots. Verify export/restore failure behavior and retained records. Preserve pre-existing cache/AVD/signing files. Physical-device limitations remain explicit; never claim error-free software or store readiness from CI alone. Personal delivery is authorized; public/store publication requires a separate request.

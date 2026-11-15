@@ -1,0 +1,14 @@
+{
+  "source": "1ff1bf077ac6d80972bcc0b6e112a41dd7185bb0",
+  "run": 43703035780,
+  "conclusion": "success",
+  "url": "https://github.com/aliyev-toghrul/ember/actions/runs/43703035780",
+  "gates": [
+    "helper regression checks",
+    "full testDebugUnitTest",
+    "lintDebug",
+    "assembleDebug",
+    "APK artifact upload"
+  ],
+  "productionSourceMatchesVerifiedBranch": "5a730b465f652060eb94f0ac13191c80d6b14704; intervening changes are documentation only"
+}

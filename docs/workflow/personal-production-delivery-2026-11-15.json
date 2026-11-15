@@ -1,0 +1,37 @@
+{
+  "version": "0.5.0",
+  "versionCode": 6,
+  "package": "dev.toghrul.ember",
+  "schema": 5,
+  "coreBackupVersion": 4,
+  "source": "5a730b465f652060eb94f0ac13191c80d6b14704",
+  "mainIntegrated": "1ff1bf077ac6d80972bcc0b6e112a41dd7185bb0",
+  "mainCI": "https://github.com/aliyev-toghrul/ember/actions/runs/43703035780",
+  "apk": {
+    "path": "/home/jowker/Downloads/Ember-0.5.0.apk",
+    "sha256": "e973afa11d41fcc36f04467a41776ea2bb92759f583b5788362672794479993a",
+    "bytes": 11941017,
+    "actualInstalledBytesMatch": true,
+    "certificateSha256": "05b7ed4e8ae0b02b6d0821253464671de3ba77af3c445d362fad1aae89f7d738",
+    "matchesActualPreviousInstalledCertificate": true
+  },
+  "requirements": {
+    "approvedDarkNativeDesign": "Today/Focus shared navy palette, persisted atmosphere, native visuals/2x text inspected",
+    "phoneProductivityFeatures": "Existing tasks/habits/categories/archive/notes/reminders/Focus/Progress/Recall retained; current full CI green and targeted native flows pass",
+    "calendarDayInsights": "Date/DST/routing/recreation/cache regressions pass; native task completion/day projection and month/large-font navigation pass",
+    "optionalDurableUsage": "Room5 archive/CAS/retention/replay/worker tests pass; actual grant/revoke/regrant, retained history and deletion/off observed",
+    "coreBackupAndData": "Actual populated4\u21925 update preserves user-set records; native strict4 export/restore/invalid-rejection checked only in synthetic copy",
+    "safePersonalDeployment": "Same-signer in-place upgrade, original private backup retained, actual installed and delivered APK hashes match",
+    "integration": "Clean main fast-forwarded and pushed; full main CI passed; subsequent release records change docs only",
+    "scopeCuts": "Separate usage export removed, laptop capture/transfer/sync deferred by user; no Play Store or public release",
+    "verificationBoundary": "User explicitly declined exhaustive remaining feature checks; physical alert/TalkBack/other-device/overnight limits are documented"
+  },
+  "cleanup": {
+    "freshVerificationPackageRemoved": true,
+    "originalFontAndAnimatorRestored": true,
+    "personalAppLaunched": true,
+    "originalPrivateBackupsRetained": true,
+    "preExistingCacheAndAVDsPreserved": true
+  },
+  "limitations": "See physical evidence and release notes; no claim of error-free software or universal OEM delivery."
+}

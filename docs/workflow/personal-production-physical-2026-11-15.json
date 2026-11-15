@@ -48,13 +48,18 @@
     "physical2x font Today/Focus and Calendar list/month controls remain reachable",
     "Android Tab-key focus observed; original font/animator settings restored",
     "native Android SAF core backup version4 export and confirmed restore; exact synthetic notebook retained and usage remains off",
-    "native invalid SAF backup rejected with explicit error; all core table hashes unchanged"
+    "native invalid SAF backup rejected with explicit error; all core table hashes unchanged",
+    "Progress and Recall root-tab navigation",
+    "native one-minute Focus settings saved; display put into Dozing; on return session finished with zero remaining time and no active slot",
+    "fresh verification package removed; original font/animator settings confirmed restored; personal0.5.0 launched",
+    "actual installed APK bytes match the delivered Downloads APK"
   ],
   "notEstablished": [
-    "Manual locked-screen resume remains pending human response",
+    "Continuous locked-background end-notification delivery is not established. Lifecycle shows onResume immediately before the one-minute session was finalized; the screen-off/return timer behavior passed.",
     "TalkBack spoken output and a physical hardware keyboard were not exercised; native semantics and injected Tab/text input were checked",
     "Natural15min periodic firing/overnight OEM delivery not observed on physical device. A forced scheduler attempt did not supply worker-execution evidence; real worker-to-Room/cancel/generation behavior passes focused local and final full CI tests",
     "Other OEMs and physical API26/35 devices not tested"
   ],
-  "status": "Native functional/update checks above passed; manual lock and final integration/delivery checkpoint pending."
+  "status": "Personal release installed and delivered; critical update/data and listed native checks passed, with stated device limitations.",
+  "verificationBoundary": "User explicitly requested stopping further exhaustive feature checks: skip the not needed parts; I do not need you to fully check all features. No further source changes were justified by the notification observation; do not claim that background alert delivery passed."
 }
