@@ -1,10 +1,12 @@
 package dev.toghrul.ember.domain
 
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.ZoneId
 
 const val USAGE_METRIC = "ANDROID_RESUMED_ESTIMATE_V1"
 
+@Serializable
 data class UsageRange(val startMs: Long, val endMs: Long) {
     init { require(startMs < endMs) }
 }
@@ -17,18 +19,25 @@ data class UsageRequest(val requestId: String, val deviceId: String, val day: Lo
 }
 enum class UsageEventType { RESUME, PAUSE, STOP, STARTUP, SHUTDOWN, OTHER }
 data class UsageEvent(val timestampMs: Long, val packageName: String?, val className: String?, val type: UsageEventType, val sourceOrder: Int=0)
+@Serializable
 data class OpenUsageActivity(val packageName:String,val className:String?,val startMs:Long)
+@Serializable
 data class ReplayFrontier(val known:Boolean=false,val open:List<OpenUsageActivity> = emptyList())
-data class UsageInterval(val packageName:String,val range:UsageRange,val provisional:Boolean=false)
-data class ReplayResult(val intervals:List<UsageInterval>,val uncertainties:List<CoverageUncertainty>,val knownAtEnd:Boolean)
+data class UsageInterval(val packageName:String,val range:UsageRange,val provisional:Boolean=false,
+    val episodeId:String="")
+data class ReplayResult(val intervals:List<UsageInterval>,val uncertainties:List<CoverageUncertainty>,val knownAtEnd:Boolean,
+    val frontier:ReplayFrontier=ReplayFrontier(known=knownAtEnd),val invalidatedEpisodes:Set<String> = emptySet())
 enum class UsageAccess { OFF, NEEDS_ACCESS, GRANTED, USER_STORAGE_LOCKED, UNSUPPORTED }
 enum class UsagePhase { LOADING, EMPTY, READY, PARTIAL, UNAVAILABLE, ERROR }
 enum class UsageRefresh { IDLE, RUNNING, FAILED }
+@Serializable
 enum class CoverageReason { BEFORE_ENABLED, COLLECTION_STOPPED, ACCESS_UNVERIFIED, SEED_UNKNOWN, OS_HISTORY_UNKNOWN,
     DELAYED_COLLECTION, REBOOT_UNKNOWN, CLOCK_DISCONTINUITY, INSTANCE_AMBIGUITY, OPEN_INTERVAL, RETENTION_PRUNED,
     DELETED, IMPORT_GAP, SOURCE_REQUERY_INCOMPLETE, QUERY_FAILED, STORAGE_LOCKED }
+@Serializable
 data class CoverageGap(val range:UsageRange,val reason:CoverageReason)
-data class CoverageUncertainty(val range:UsageRange,val reason:CoverageReason,val appId:String?=null)
+@Serializable
+data class CoverageUncertainty(val range:UsageRange,val reason:CoverageReason,val appId:String?=null,val episodeId:String?=null)
 enum class UsageProblemCode { COLLECTION_OFF, ACCESS_REQUIRED, STORAGE_LOCKED, UNSUPPORTED, SETTINGS_UNAVAILABLE,
     FUTURE_DATE, NO_ELAPSED_RANGE, BEFORE_ENABLED, OUTSIDE_RETENTION, SOURCE_UNAVAILABLE, QUERY_FAILED, SOURCE_REQUERY_INCOMPLETE, STORE_FAILED }
 data class UsageProblem(val code:UsageProblemCode,val retryable:Boolean=false)

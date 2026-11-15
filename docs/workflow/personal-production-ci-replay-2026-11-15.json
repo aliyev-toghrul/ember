@@ -1,0 +1,251 @@
+{
+  "command": "./gradlew testDebugUnitTest lintDebug assembleDebug --offline --no-daemon --max-workers=1",
+  "exit_code": 0,
+  "tests": 144,
+  "failures": 0,
+  "errors": 0,
+  "suites": 33,
+  "source_sha256": {
+    "app/src/test/java/dev/toghrul/ember/GrowthFlowTest.kt": "678f81d1cf437a6c597740d252e269051548aebacb8329aaeb0682a2af07abce",
+    "app/src/main/java/dev/toghrul/ember/domain/UsageModels.kt": "5f13a3994187ad34df1272ad420ee8ca80f35a6bf06aceb0b285d6a19cc18886",
+    "app/src/main/java/dev/toghrul/ember/domain/UsageRules.kt": "0986853c411ca7a096cf744f774954a947257cb05c2cc132717a953434a24a77",
+    "app/src/test/java/dev/toghrul/ember/domain/UsageReplayContinuityTest.kt": "4099b9fc4708fa101ad07c95326ffca2a16e4aed6d2cc38c360b0f342990c3ca"
+  },
+  "apk_sha256": "0d06a886fd1ad3c44d18258e60d3e6447b75042f4acfabb54cc902d633623f8a",
+  "raw_gradle_wall_duration": "1h45m35s (not a normal-runtime or performance claim)",
+  "test_suite_durations": [
+    {
+      "name": "dev.toghrul.ember.data.UsagePreferencesTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "6.119"
+    },
+    {
+      "name": "dev.toghrul.ember.data.SessionBackupTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.217"
+    },
+    {
+      "name": "dev.toghrul.ember.reminders.DeliveryPolicyTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.08"
+    },
+    {
+      "name": "dev.toghrul.ember.data.AndroidUsageReaderTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.423"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageRepositoryTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.46"
+    },
+    {
+      "name": "dev.toghrul.ember.data.SessionStoreTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "time": "10.667"
+    },
+    {
+      "name": "dev.toghrul.ember.GrowthFlowTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "23.46"
+    },
+    {
+      "name": "dev.toghrul.ember.data.NextStepBackupTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.184"
+    },
+    {
+      "name": "dev.toghrul.ember.data.BackupTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.206"
+    },
+    {
+      "name": "dev.toghrul.ember.data.DatabaseTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "time": "9.1"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.UsageRulesTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.101"
+    },
+    {
+      "name": "dev.toghrul.ember.LaunchIntentTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "time": "5.152"
+    },
+    {
+      "name": "dev.toghrul.ember.data.StreakPersistenceTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "7.323"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.NotebookTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.084"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageViewModelTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "5.479"
+    },
+    {
+      "name": "dev.toghrul.ember.data.SessionFailureTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "7.601"
+    },
+    {
+      "name": "dev.toghrul.ember.reminders.RecoveryTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "time": "8.419"
+    },
+    {
+      "name": "dev.toghrul.ember.reminders.NotificationTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "time": "5.927"
+    },
+    {
+      "name": "dev.toghrul.ember.data.GrowthStoreTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "time": "12.475"
+    },
+    {
+      "name": "dev.toghrul.ember.data.DateRolloverTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "time": "18.952"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.UsageReplayContinuityTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.109"
+    },
+    {
+      "name": "dev.toghrul.ember.UsageSummaryTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "time": "11.876"
+    },
+    {
+      "name": "dev.toghrul.ember.data.NextStepStoreTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "time": "10.394"
+    },
+    {
+      "name": "dev.toghrul.ember.data.GrowthBackupTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.246"
+    },
+    {
+      "name": "dev.toghrul.ember.data.CoreReadStateTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.386"
+    },
+    {
+      "name": "dev.toghrul.ember.data.MigrationTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "time": "14.29"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.StatisticsTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.099"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.SessionRulesTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.044"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.ReminderRulesTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.032"
+    },
+    {
+      "name": "dev.toghrul.ember.FocusIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "15.034"
+    },
+    {
+      "name": "dev.toghrul.ember.UiRenderTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "32.898"
+    },
+    {
+      "name": "dev.toghrul.ember.UsageIndependenceTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "time": "19.185"
+    },
+    {
+      "name": "dev.toghrul.ember.data.FocusAppearancePreferencesTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "time": "7.92"
+    }
+  ],
+  "ci_before_fix": 43616870609,
+  "native_runtime": "not run"
+}

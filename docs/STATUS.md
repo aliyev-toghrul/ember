@@ -2,6 +2,9 @@
 
 ## Personal production version — single lead active (2026-11-14)
 
+Latest checkpoint2026-11-15: UI7f07f5b exact CI43616870609 failed1/140 in an old GrowthFlow render fixture after animated Focus integration. Diagnosis and targeted static-fixture correction preserved all assertions. Replay-frontier/episode metadata preparation is also implemented (no DB migration). After fixes, all144local tests/33suites, lint and debug assembly pass. New exact CI still pending; [current evidence](workflow/personal-production-ci-replay-2026-11-15.md).
+
+
 The user approved a fancy dark blue/black native direction with selected light accents, and delegated practical data policies for this personal release. The sun/moon reference is a small optional detail; show-off3D is excluded. [Reconciled design](superpowers/specs/2026-11-14-production-design.md) and [execution plan](superpowers/plans/2026-11-14-personal-production.md) cover the full next version; S1 alone is not the release. The previous separate builder is stopped; one primary owns source and heavy tools in this existing worktree.
 
 Active uncommitted slice: navy semantic theme, Today hierarchy/adaptive task cards, reviewed Focus visual components integrated into the actual Focus screen, local atmosphere preference and reactive reduced-motion/lifecycle policy. Session commands, timer calculations, note guards, Room4, backup4 and signing configuration are preserved. The first visual slice passed20 focused tests plus the existing real-app navigation/render test, lint with0errors (13warnings/1informational finding) and debug assembly. The local APK signer matches the previously delivered0.4.0 signer; no in-place update was attempted. [Visual slice evidence](workflow/personal-production-visuals-2026-11-14.md). No emulator restart, main merge, personal APK delivery or Play Store publication has occurred.
