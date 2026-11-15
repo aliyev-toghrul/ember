@@ -41,3 +41,5 @@ Batch remaining S1 refresh/revoke/core checks with new calendar/Focus lifecycle,
 2026-11-14: existing S1 HEAD5d494b7 confirmed, previous builder completed/stopped, Focus/HTML tracked trees clean. S1 runtime acceptance still incomplete. User approved dark direction and delegated retention policy. No build or emulator launched at plan creation.
 
 2026-11-14 visual milestone:20 focused tests + existing UiRenderTest pass; lint0errors/13warnings/1info; debug APK built, previous signer matched. Scoped independent source review had no findings; parent inspected actual native-graphics fixtures and fixed large-text clipping. No new emulator/native acceptance, final CI, version bump or delivery. Next: S2 durable usage/replay/atomic migration.
+
+2026-11-15 archive/export checkpoint: Room5 + real durable repository/collector and separate bounded SAF export implemented;68focused tests/13suites, lint0errors/13warnings/1info and debug APK pass. Delivered signer matched. Background/source observation and the remaining full-version stages continue; no schema5 install or release. See docs/workflow/personal-production-archive-export-2026-11-15.md.

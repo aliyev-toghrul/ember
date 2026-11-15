@@ -14,10 +14,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** Independent of Room and the focus timer. Usage failures cannot prevent core reads or commands. */
-class UsageViewModel internal constructor(application: Application, private val buildRepository: () -> UsageRepository) : AndroidViewModel(application) {
+/** Usage initialization and failures never gate the core model or focus commands. */
+class UsageViewModel internal constructor(application: Application, private val buildRepository: suspend () -> UsageRepository) : AndroidViewModel(application) {
     constructor(application: Application) : this(application, {
-        UsageRepository(AndroidUsageReader(AndroidUsagePlatform(application)), AndroidUsagePreferences(application)) { androidClock(application) }
+        val clock={androidClock(application)}
+        val legacy=AndroidUsagePreferences(application).read()
+        val store=UsageStore(EmberStore.get(application).db,legacy.deviceId,clock)
+        store.ensureLocal(legacy)
+        UsageRepository.create(AndroidUsageReader(AndroidUsagePlatform(application)),store,clock)
     })
     private val app = application
     private var repository: UsageRepository? = null
@@ -81,6 +85,7 @@ class UsageViewModel internal constructor(application: Application, private val 
         viewModelScope.launch { ready()?.let { repo -> if (repo.clearUsage()) collecting.value = false } }
     }
     fun settingsUnavailable() { repository?.reportSettingsUnavailable() }
+    suspend fun exportUsage(days: Int): ByteArray = (ready() ?: error("Phone activity is unavailable")).exportUsage(days)
     override fun onCleared() {
         observation?.cancel()
         app.unregisterReceiver(dates)

@@ -189,7 +189,7 @@ class EmberStore internal constructor(val db: EmberDatabase, val clock: () -> Cl
         @Volatile private var instance: EmberStore? = null
         fun get(context: Context): EmberStore = instance ?: synchronized(this) {
             instance ?: EmberStore(Room.databaseBuilder(context.applicationContext, EmberDatabase::class.java, "ember.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()) { androidClock(context.applicationContext) }.also { store -> store.changed = { EmberRuntime.reconcileLocked(context.applicationContext, store, ReconcileReason.MUTATION) }; instance = store }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()) { androidClock(context.applicationContext) }.also { store -> store.changed = { EmberRuntime.reconcileLocked(context.applicationContext, store, ReconcileReason.MUTATION) }; instance = store }
         }
     }
 }

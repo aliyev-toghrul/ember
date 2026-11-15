@@ -73,9 +73,13 @@ abstract class EmberDao {
     @Transaction
     open suspend fun snapshot(): Snapshot = Snapshot(categories = categories(), tasks = tasks(), completions = completions(), sessions = sessions(), preferences = preferences(), nextSteps = nextSteps(), outcomes = outcomes(), milestones = milestones(), workRecords = workRecords(), recallPrompts = recallPrompts(), recallAttempts = recallAttempts())
 
+    @Query("UPDATE usage_sources SET generation=generation+1, revision=revision+1, frontierJson=NULL")
+    protected abstract suspend fun invalidateUsageCollectors()
+
     @Transaction
     open suspend fun restore(snapshot: Snapshot) {
         BackupCodec.validate(snapshot)
+        invalidateUsageCollectors()
         clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
         clearNextSteps(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
         snapshot.categories.forEach { saveCategory(it) }
@@ -92,8 +96,8 @@ abstract class EmberDao {
     }
 }
 
-@Database(entities = [CategoryRecord::class, TaskRecord::class, CompletionRecord::class, SessionRecord::class, TaskPreferencesRecord::class, NextStepRecord::class, OutcomeRecord::class, MilestoneRecord::class, WorkRecord::class, RecallPromptRecord::class, RecallAttemptRecord::class], version = 4, exportSchema = true)
-abstract class EmberDatabase : RoomDatabase() { abstract fun dao(): EmberDao }
+@Database(entities = [CategoryRecord::class, TaskRecord::class, CompletionRecord::class, SessionRecord::class, TaskPreferencesRecord::class, NextStepRecord::class, OutcomeRecord::class, MilestoneRecord::class, WorkRecord::class, RecallPromptRecord::class, RecallAttemptRecord::class, UsageSourceRecord::class, UsageWindowRecord::class, UsageIntervalRecord::class], version = 5, exportSchema = true)
+abstract class EmberDatabase : RoomDatabase() { abstract fun dao(): EmberDao; abstract fun usageDao(): UsageDao }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -139,5 +143,17 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("CREATE INDEX index_recall_prompts_sourceSessionId ON recall_prompts(sourceSessionId)")
         db.execSQL("""CREATE TABLE IF NOT EXISTS recall_attempts (id TEXT NOT NULL PRIMARY KEY, promptId TEXT NOT NULL, question TEXT NOT NULL, reference TEXT NOT NULL, answer TEXT NOT NULL, mental INTEGER NOT NULL, assessment TEXT NOT NULL, reviewedAtMs INTEGER NOT NULL, FOREIGN KEY(promptId) REFERENCES recall_prompts(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
         db.execSQL("CREATE INDEX index_recall_attempts_promptId ON recall_attempts(promptId)")
+    }
+}
+
+val MIGRATION_4_5 = object : Migration(4,5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS usage_sources (deviceId TEXT NOT NULL PRIMARY KEY, displayName TEXT NOT NULL, kind TEXT NOT NULL, collectorId TEXT NOT NULL, metricId TEXT NOT NULL, localSlot INTEGER, generation INTEGER NOT NULL, revision INTEGER NOT NULL, collectionEpochId TEXT NOT NULL, enabled INTEGER NOT NULL, consentStartMs INTEGER NOT NULL, readFloorMs INTEGER NOT NULL, awaitingAccess INTEGER NOT NULL, hasObservedAccess INTEGER NOT NULL, retainedFromMs INTEGER NOT NULL, processedThroughMs INTEGER, frontierJson TEXT, lastSuccessfulReadAtMs INTEGER, lastCheckedAtMs INTEGER, lastBootCount INTEGER, lastWallMs INTEGER, lastElapsedMs INTEGER, lastProblem TEXT, provisionalFloorMs INTEGER NOT NULL, replayResetReason TEXT)""")
+        db.execSQL("CREATE UNIQUE INDEX index_usage_sources_localSlot ON usage_sources(localSlot)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS usage_windows (deviceId TEXT NOT NULL, collectionEpochId TEXT NOT NULL, windowStartMs INTEGER NOT NULL, effectiveStartMs INTEGER NOT NULL, effectiveEndMs INTEGER NOT NULL, capturedAtMs INTEGER NOT NULL, checkedAtMs INTEGER NOT NULL, sourceRevision INTEGER NOT NULL, generation INTEGER NOT NULL, algorithmVersion INTEGER NOT NULL, metadataJson TEXT NOT NULL, PRIMARY KEY(deviceId,collectionEpochId,windowStartMs), FOREIGN KEY(deviceId) REFERENCES usage_sources(deviceId) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX index_usage_windows_deviceId_effectiveStartMs ON usage_windows(deviceId,effectiveStartMs)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS usage_intervals (deviceId TEXT NOT NULL, collectionEpochId TEXT NOT NULL, windowStartMs INTEGER NOT NULL, episodeId TEXT NOT NULL, startMs INTEGER NOT NULL, endMs INTEGER NOT NULL, packageName TEXT NOT NULL, provisional INTEGER NOT NULL, PRIMARY KEY(deviceId,collectionEpochId,windowStartMs,episodeId,startMs,endMs), FOREIGN KEY(deviceId,collectionEpochId,windowStartMs) REFERENCES usage_windows(deviceId,collectionEpochId,windowStartMs) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX index_usage_intervals_deviceId_collectionEpochId_windowStartMs ON usage_intervals(deviceId,collectionEpochId,windowStartMs)")
+        db.execSQL("CREATE INDEX index_usage_intervals_deviceId_startMs ON usage_intervals(deviceId,startMs)")
     }
 }

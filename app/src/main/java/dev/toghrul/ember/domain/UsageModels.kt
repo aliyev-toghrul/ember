@@ -26,7 +26,8 @@ data class ReplayFrontier(val known:Boolean=false,val open:List<OpenUsageActivit
 data class UsageInterval(val packageName:String,val range:UsageRange,val provisional:Boolean=false,
     val episodeId:String="")
 data class ReplayResult(val intervals:List<UsageInterval>,val uncertainties:List<CoverageUncertainty>,val knownAtEnd:Boolean,
-    val frontier:ReplayFrontier=ReplayFrontier(known=knownAtEnd),val invalidatedEpisodes:Set<String> = emptySet())
+    val frontier:ReplayFrontier=ReplayFrontier(known=knownAtEnd),val invalidatedEpisodes:Set<String> = emptySet(),
+    val closedEpisodes:Map<String,Long> = emptyMap())
 enum class UsageAccess { OFF, NEEDS_ACCESS, GRANTED, USER_STORAGE_LOCKED, UNSUPPORTED }
 enum class UsagePhase { LOADING, EMPTY, READY, PARTIAL, UNAVAILABLE, ERROR }
 enum class UsageRefresh { IDLE, RUNNING, FAILED }

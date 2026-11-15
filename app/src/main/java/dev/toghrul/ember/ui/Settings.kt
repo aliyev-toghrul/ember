@@ -71,7 +71,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Your data stays with you.", style = MaterialTheme.typography.titleLarge)
-                    Text("Tasks, history and notes live on this phone. Export a backup before changing phones or uninstalling.",
+                    Text("This backup covers habits, focus, work and Recall. Usage is exported separately. Export before changing phones or uninstalling.",
                         Modifier.padding(top = 8.dp, bottom = 16.dp), color = EmberColors.Muted)
                     Button(onClick = { exporter.launch("ember-${state.today}.json") }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
@@ -102,7 +102,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
         }
     }
     if (pendingImport != null) AlertDialog(onDismissRequest = { pendingImport = null }, title = { Text("Replace your saved data?") },
-        text = { Text("This replaces current tasks, sessions, notebook notes and history. Imported timers stop and reminders stay off until you enable them. Export your current data first to keep it.") },
+        text = { Text("This replaces current tasks, sessions, notebook notes and history. Saved usage stays separate. Imported timers stop and reminders stay off until you enable them. Export your current data first to keep it.") },
         confirmButton = { TextButton(onClick = { val text = pendingImport!!; pendingImport = null; model.importBackup(text) }) { Text("Replace and restore") } },
         dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } })
 }

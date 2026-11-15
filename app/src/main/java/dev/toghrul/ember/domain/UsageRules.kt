@@ -19,7 +19,7 @@ fun unionDuration(intervals:List<UsageRange>,range:UsageRange):Long =
     mergeUsageRanges(intervals.mapNotNull { intersectUsage(it,range) }).sumOf { it.endMs-it.startMs }
 
 /** Stable episode identity inside a device/consent-epoch namespace; no query-boundary timestamps. */
-private fun usageEpisodeId(activity:OpenUsageActivity):String {
+internal fun usageEpisodeId(activity:OpenUsageActivity):String {
     val key=buildString {
         append("ember-resumed-episode-v1|")
         append(activity.packageName.length).append(':').append(activity.packageName)
@@ -36,11 +36,15 @@ fun replayUsage(events:List<UsageEvent>,range:UsageRange,seed:ReplayFrontier=Rep
     val intervals=mutableListOf<UsageInterval>()
     val uncertainty=mutableListOf<CoverageUncertainty>()
     val invalidated=sortedSetOf<String>()
+    val closedEpisodes=linkedMapOf<String,Long>()
     var unknownFrom:Long?=if(seed.known) null else range.startMs
     fun qualify(start:Long,end:Long,reason:CoverageReason,app:String?=null,episodeId:String?=null) {
         if(end>start) intersectUsage(UsageRange(start,end),range)?.let { uncertainty+=CoverageUncertainty(it,reason,app,episodeId) }
     }
     fun close(activity:OpenUsageActivity,end:Long,provisional:Boolean=false) {
+        // A close at the query's left boundary confirms the earlier window even
+        // when clipping produces no interval in this one.
+        if(!provisional && end>=activity.startMs) closedEpisodes[usageEpisodeId(activity)]=end
         if(end>activity.startMs) intersectUsage(UsageRange(activity.startMs,end),range)?.let { intervals+=UsageInterval(activity.packageName,it,provisional,usageEpisodeId(activity)) }
     }
     for(event in events.sortedWith(compareBy<UsageEvent> { it.timestampMs }.thenBy { it.sourceOrder })) {
@@ -71,7 +75,7 @@ fun replayUsage(events:List<UsageEvent>,range:UsageRange,seed:ReplayFrontier=Rep
             UsageEventType.PAUSE -> {
                 val activity=open.remove(key)
                 if(activity!=null) close(activity,at)
-                else { qualify(range.startMs,at,CoverageReason.SEED_UNKNOWN,name);unknownFrom=unknownFrom ?: at }
+                else { qualify(range.startMs,at,CoverageReason.SEED_UNKNOWN,name) }
             }
             UsageEventType.STOP -> open.remove(key)?.let{close(it,at)}
             else -> Unit
@@ -81,5 +85,5 @@ fun replayUsage(events:List<UsageEvent>,range:UsageRange,seed:ReplayFrontier=Rep
     unknownFrom?.let {qualify(it,range.endMs,CoverageReason.SEED_UNKNOWN)}
     val frontier=ReplayFrontier(unknownFrom==null,
         open.values.sortedWith(compareBy<OpenUsageActivity> { it.packageName }.thenBy { it.className }.thenBy { it.startMs }))
-    return ReplayResult(intervals,uncertainty.distinct(),unknownFrom==null,frontier,invalidated)
+    return ReplayResult(intervals,uncertainty.distinct(),unknownFrom==null,frontier,invalidated,closedEpisodes)
 }

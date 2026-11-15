@@ -38,6 +38,16 @@ class UsageReplayContinuityTest {
         assertTrue(after.frontier.open.isEmpty())
     }
 
+    @Test fun orphanPauseQualifiesItsPackageWithoutDiscardingAnOtherwiseKnownFrontier() {
+        val result = replayUsage(listOf(event(10, UsageEventType.RESUME, "a"),
+            event(15, UsageEventType.PAUSE, "b"), event(20, UsageEventType.PAUSE, "a")),
+            UsageRange(0,30), ReplayFrontier(known = true))
+        assertEquals(10L, unionDuration(result.intervals.map { it.range }, UsageRange(0,30)))
+        assertTrue(result.frontier.known)
+        assertTrue(result.uncertainties.any { it.appId == "b" && it.range == UsageRange(0,15) })
+        assertFalse(result.uncertainties.any { it.reason == CoverageReason.SEED_UNKNOWN && it.appId == null })
+    }
+
     @Test fun anUnknownFrontierStaysUnknownAcrossAnEmptyWindow() {
         val first = replayUsage(listOf(event(40, UsageEventType.RESUME)), UsageRange(0,100))
         val second = replayUsage(emptyList(), UsageRange(100,200), first.frontier)

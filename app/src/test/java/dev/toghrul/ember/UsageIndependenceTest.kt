@@ -53,7 +53,8 @@ class UsageIndependenceTest {
             await("Separate usage controls") { has("Phone activity") && has("Manage Usage Access") }
             assertTrue(has("Stop collection"))
             click("Stop collection")
-            await("Stop persists") { !prefs.read().enabled }
+            await("Stop persists") { has("Enable collection") }
+            assertFalse(runBlocking { store.db.usageDao().localSource()!! }.enabled)
             activity.onBackPressedDispatcher.onBackPressed(); pump()
             click("Focus")
             await("Focus preparation without tracking") { has("Before you start") }

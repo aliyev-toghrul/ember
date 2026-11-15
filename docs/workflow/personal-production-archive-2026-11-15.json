@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-15",
+  "baseline": "dd91530d25ea0759faaf582bd8470cd5c11452e8",
+  "sourceState": "uncommitted Room5 archive candidate; production repository still in-memory",
+  "suites": [
+    {
+      "name": "dev.toghrul.ember.data.MigrationTest",
+      "tests": "3",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:19",
+      "hostname": "archlinux",
+      "time": "6.829",
+      "xmlSha256": "8f36e93860991f302c1b038f7f4c25e1c1224fd85e3e16ead32a5a7b8b946632"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageMigrationTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:26",
+      "hostname": "archlinux",
+      "time": "6.301",
+      "xmlSha256": "61ce1a06d8b529715e3f355ce64f6be0c0dfe8541b9e6d08fc7a7a470fc88545"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageRepositoryTest",
+      "tests": "13",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:33",
+      "hostname": "archlinux",
+      "time": "0.434",
+      "xmlSha256": "e87f2b8e8e3646f0fa01418cc46f6ead22444ed8e97c8291a1b180b7c2f6ea46"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageStoreReopenTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:35",
+      "hostname": "archlinux",
+      "time": "6.314",
+      "xmlSha256": "56b6ca7c0eb433441b7af4cfa25c1c2a712a63496091239672814724222aa717"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageStoreTest",
+      "tests": "14",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:09",
+      "hostname": "archlinux",
+      "time": "8.173",
+      "xmlSha256": "5d21aaca4ecae55b7ea9bff3c8b1f04ca50e82839d1ed8aa86227a4e1eeb8ad3"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.UsageReplayContinuityTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:42",
+      "hostname": "archlinux",
+      "time": "0.076",
+      "xmlSha256": "93c0e705f5183c2092b8ea3ba1e887290776ca3bb56d46fff53d28d92b8bd8ba"
+    },
+    {
+      "name": "dev.toghrul.ember.domain.UsageRulesTest",
+      "tests": "9",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T04:41:42",
+      "hostname": "archlinux",
+      "time": "0.095",
+      "xmlSha256": "f8fdeca21f9324c076e607b7fec2a7ffa212bf75b93a3b4c4d07580378cf5a37"
+    }
+  ],
+  "tests": 47,
+  "failures": 0,
+  "nativeAcceptance": false,
+  "deployed": false
+}

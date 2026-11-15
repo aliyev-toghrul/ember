@@ -1,0 +1,140 @@
+{
+  "date": "2026-11-15",
+  "baseline": "dd91530d25ea0759faaf582bd8470cd5c11452e8",
+  "sourceState": "uncommitted durable production repository + Room5; no deployment",
+  "tests": 63,
+  "failures": 0,
+  "suites": [
+    {
+      "name": "dev.toghrul.ember.UsageIndependenceTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:07",
+      "hostname": "archlinux",
+      "time": "18.678",
+      "xmlSha256": "2e292ad9be47f7cd90dc4830bfc1c5e0f27312a90b45ec9dfbadcca87f7a7fb1"
+    },
+    {
+      "name": "dev.toghrul.ember.data.BackupTest",
+      "tests": "13",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:27",
+      "hostname": "archlinux",
+      "time": "0.194",
+      "xmlSha256": "b7347a225d2b2e16d5ed6069db1f2fea5a43b4d965a2800879c14dbd7995ad83"
+    },
+    {
+      "name": "dev.toghrul.ember.data.GrowthBackupTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:28",
+      "hostname": "archlinux",
+      "time": "0.211",
+      "xmlSha256": "dcce361688c603f733f2728673798b775f0244201735f4a62d58ab85752aba0b"
+    },
+    {
+      "name": "dev.toghrul.ember.data.MigrationTest",
+      "tests": "3",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:30",
+      "hostname": "archlinux",
+      "time": "8.104",
+      "xmlSha256": "c0635ca53b21f4b42e8f541ac5ba0e35c8e358c6dc72f50a4354892aaa7fd79f"
+    },
+    {
+      "name": "dev.toghrul.ember.data.SessionBackupTest",
+      "tests": "4",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:38",
+      "hostname": "archlinux",
+      "time": "0.17",
+      "xmlSha256": "5cef380687da11ae623b1a9cc0686ea95e0e3325d42a1a0ee47e91975a8c612c"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageCollectorTest",
+      "tests": "7",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:09:49",
+      "hostname": "archlinux",
+      "time": "14.908",
+      "xmlSha256": "432c02c159e38b85a286bde778d0e4005b7b70c65c1c1b925503fa2f6bc92311"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageMigrationTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:40",
+      "hostname": "archlinux",
+      "time": "7.519",
+      "xmlSha256": "f9c80354d100762f86b43907b9d80d01c75f3c92fca8e1ddc8fdf0d14b73f6e7"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageRepositoryTest",
+      "tests": "13",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:10:49",
+      "hostname": "archlinux",
+      "time": "13.781",
+      "xmlSha256": "115406d843d9384c9541b9296da33cfb30c6ccfb04955dc5075b169af55562ad"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageStoreReopenTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:11:05",
+      "hostname": "archlinux",
+      "time": "10.357",
+      "xmlSha256": "430c47cf50f052b3af7d2c791f7e62f6ded1e693e581f6972aa526f49df8d3a8"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageStoreTest",
+      "tests": "16",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:11:17",
+      "hostname": "archlinux",
+      "time": "9.645",
+      "xmlSha256": "88ea1096835df8043414081edb9e5afbe3f155d7c3b70f642f08f4f9b62fbf2c"
+    },
+    {
+      "name": "dev.toghrul.ember.data.UsageViewModelTest",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-15T05:11:27",
+      "hostname": "archlinux",
+      "time": "7.131",
+      "xmlSha256": "c1c4985ca936c06a6427e2cf77ecdfb61ae6a36828e0cb21c877d87c3b8d2d1f"
+    }
+  ],
+  "sourceSha256": {
+    "UsageCollector.kt": "a97ce82bb547762e1734bf581e31f7d6b8bb438f82ced52d98f8396719ff1d42",
+    "UsageRepository.kt": "6b291e1a8205eb0be75e4888a795cb4962f4e2bf80c93a2b05c4b5617e17619a",
+    "UsageStore.kt": "727dbd637a0e581ba0f2511f0e95c7c9c66d9573d4c12b9499f7ceeef1f7c2a8",
+    "UsageEntities.kt": "aeccb2156457922503d095b4b924f3da47b012b1658b2d8a74f6a70fe766af72",
+    "UsageViewModel.kt": "56c95d8b0e0a70313077be16e897c32cf8ee0741167f3004fe31bac76c6d632b",
+    "Database.kt": "08b19f0c610f97cb621a9eb71422f9de9bcc23c9485466465e9c470e096c7fc3"
+  },
+  "nativeAcceptance": false,
+  "deployed": false
+}

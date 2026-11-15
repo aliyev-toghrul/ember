@@ -3,7 +3,7 @@ package dev.toghrul.ember.data
 import android.content.Context
 import java.util.UUID
 
-/** Only collection choice and source identity persist; no usage readings or class names. */
+/** Source identity and legacy S1 controls; existing Room controls always take precedence. */
 class AndroidUsagePreferences(context: Context) : UsagePreferences {
     private val prefs = context.applicationContext.getSharedPreferences("phone_usage", Context.MODE_PRIVATE)
     override fun read(): UsageSettings {

@@ -2,6 +2,7 @@ package dev.toghrul.ember.data
 
 import android.app.Application
 import android.os.Looper
+import androidx.room.Room
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import dev.toghrul.ember.domain.*
@@ -19,6 +20,7 @@ class UsageViewModelTest {
     @Test fun failedInitializationCanBeRetriedWithoutRebuildingAnAcceptedRepository() {
         val app=ApplicationProvider.getApplicationContext<Application>()
         val attempts=AtomicInteger()
+        val db=Room.inMemoryDatabaseBuilder(app,EmberDatabase::class.java).build()
         val model=UsageViewModel(app) {
             if(attempts.incrementAndGet()==1) error("temporary preferences failure")
             val reader=object:UsageReader {
@@ -31,7 +33,10 @@ class UsageViewModelTest {
                 override fun read()=settings
                 override fun write(value:UsageSettings){settings=value}
             }
-            UsageRepository(reader,prefs){ClockReading(1000,1000,1)}
+            val clock={ClockReading(1000,1000,1)}
+            val usage=UsageStore(db,"phone",clock)
+            usage.ensureLocal(prefs.read())
+            UsageRepository.create(reader,usage,clock)
         }
         val store=ViewModelStore();store.put("usage",model)
         try {
@@ -41,7 +46,7 @@ class UsageViewModelTest {
             await {attempts.get()==2 && model.state.value.problem?.code==UsageProblemCode.COLLECTION_OFF}
             model.refresh();pump()
             assertEquals(2,attempts.get());assertEquals(UsageAccess.OFF,model.state.value.access)
-        } finally {store.clear()}
+        } finally {store.clear();db.close()}
     }
     private fun pump(){shadowOf(Looper.getMainLooper()).idle();Thread.sleep(10)}
     private fun await(condition:()->Boolean) {

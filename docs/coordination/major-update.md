@@ -6,9 +6,13 @@ The current user request supersedes the older separate manager/builder ownership
 
 User approved proceeding with a dark blue/black fancy native design and delegated practical personal-version data policies. Scope includes original calendar/laptop/transfer work, not just S1; see the [current plan](../superpowers/plans/2026-11-14-personal-production.md) and [design](../superpowers/specs/2026-11-14-production-design.md). First native visual slice passed local focused/navigation tests, lint/debug assembly and signer comparison; native acceptance and full-version release remain pending. Main remains unchanged. Earlier assignments below are historical evidence, not a current instruction to wait for another manager or builder.
 
-Documentation reconciliation is authorized after the user’s textual resume request. Full next-version scope and design remain pending; this is not an S1-only release or authorization to restart verification.
+Current source now includes the Room5 durable archive/repository and separate bounded usage export; current checks and exact evidence are in [STATUS](../STATUS.md). The latest completed integration checkpoint is68 passing tests plus lint/debug APK; source hashes and remaining acceptance are linked from STATUS. Practical policies are settled in the current design:30 UTC days plus the current partial hour, stop retains, delete leaves off, no pre-enable/disabled backfill, separate export. No additional policy approval is pending.
 
-Small task board. Companion manages scope/review; CODEX is the sole S1 builder after the November14 resume. AGY is unavailable. Historical Assignment1 evidence below remains documentation-only. No main merge is authorized.
+The same primary continues background collection, calendar, real laptop capture/transfer and full native/signed update acceptance within the user's authorized goal. No main merge, schema5 install or new release has occurred. Native acceptance is deliberately batched after the integrated features; no old manager/builder assignment is a gate to continued work.
+
+## Historical ownership and assignment records
+
+The tables and reconciliation questions below predate the single-lead takeover. They preserve provenance; their approval/wait/ownership wording does not override the current request or plan.
 
 | Current owner | Scope | Dependency | Status | Evidence | Next handoff |
 | --- | --- | --- | --- | --- | --- |
@@ -26,7 +30,7 @@ Small task board. Companion manages scope/review; CODEX is the sole S1 builder a
 | Future native UI builder — unassigned | S4 calendar/day details; S5 focus atmosphere/tactile controls | S4 needs S2 + route decision; S5 needs visual review and can be independent of usage | Proposed only | Spec §5 and plan S4/S5 | Coordinate shared Kotlin files through one integration owner; AGY prototype ownership is not Kotlin ownership |
 | Later tracks — unassigned | Laptop collector/transfer, PostgreSQL learning, Play Store preparation; music deferred | Separate briefs/reviews | Deferred; no implementation authorization | Spec §7 states transfer boundary only | Companion assigns separately; no cloud prerequisite for Android slice |
 
-## Reconciliation decisions
+## Historical reconciliation questions — superseded by current design
 
 - Usage means **observed foreground/resumed time**, with per-device union and explicit unknown/partial/stale state. AGY must not make app-duration sum, attention, productive minutes, or a phone+laptop total the same number.
 - Today must distinguish loading, observed-empty, ready estimate, partial, unavailable and error while keeping habits independent. Cached refresh isn't a blank full-screen spinner. Confirm compact coverage/last-read affordance and first3 app rows.
