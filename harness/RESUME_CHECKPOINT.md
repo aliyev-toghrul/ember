@@ -1,8 +1,12 @@
 # Ember V1.1 — Resume Checkpoint
 
-> **STATUS:** ACTIVE under Claude Code since 2026-11-28. The AGY/Teamwork pause below is historical; do not restart those agents.
-> **Done:** S0, S1, S2 (gate closed), S3 + preview `1.1.0-alpha1` (see `RUN_LOG.md`). **Now:** MVP time view and light theme. **Scope:** `docs/RELEASE_MVP.md`.
-> **Open decision:** `KNOWN_ISSUES.md` §4 (E2E timing-mode assertions).
+> **STATUS (2026-11-29 01:30 +04:00):** ACTIVE under Claude Code; it is the only writer (AGY stopped). Do not run two agents on this tree.
+> **Done:** S0–S3, S4–S7 drafts reviewed → **1.1.0-rc1** (`b814385`), APK `dist/Ember-1.1.0-rc1-preview.apk`. Evidence in `RUN_LOG.md`.
+> **Next:**
+> 1. Reading tracker (long-term goal, target date, daily page) — waiting for user choice: main DB v7 (needs e2e harness update) or separate DB.
+> 2. Google Tasks live sign-in — waiting for user's Cloud setup ("done") and approval to download `play-services-auth`. Steps: `docs/integration/google-tasks.md`.
+> 3. E2E: most remaining failures are probe name/arity mismatches against the implemented API; 3 assertions wait on the FLEXIBLE→COUNTDOWN decision (`KNOWN_ISSUES.md` §4).
+> 4. Device smoke test of rc1 by the user.
 
 ---
 
