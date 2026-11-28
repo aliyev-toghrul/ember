@@ -38,9 +38,9 @@ data class DescriptiveSummary(
     val max: Double?,              // null if n == 0
     val mean: Double?,             // null if n == 0
     val sd: Double?,               // sample SD (n - 1); null if n < 2
-    val ciLow: Double?,            // null if n < 5 or variance == 0
-    val ciHigh: Double?,           // null if n < 5 or variance == 0
-    val note: String               // surfaces "insufficient_sample" when n < 5, AR(1) flag, etc.
+    val ciLow: Double?,            // null if n < 5, SD == 0, or IQR == 0
+    val ciHigh: Double?,           // null if n < 5, SD == 0, or IQR == 0
+    val note: String               // surfaces "insufficient_sample", "zero_variance", "zero_iqr_skew", "autocorrelation_present", etc.
 )
 ```
 
@@ -78,23 +78,36 @@ Because `focusRating`, `difficultyRating`, `startingEnergy`, and `endingEnergy` 
   $$\tau_b = \frac{P - Q}{\sqrt{(P + Q + T)(P + Q + U)}}$$
   where $P$ = concordant pairs, $Q$ = discordant pairs, $T$ = pairs tied only in $X$, and $U$ = pairs tied only in $Y$.
 - **Secondary Rank Estimator:** **Spearman's $\rho$** computed as Pearson correlation on midranks (average ranks for ties).
-- **Minimum Sample Gate:** Both $\tau_b$ and $\rho$ are computed **only when complete paired $n \ge 5$** (otherwise suppressed with `"insufficient_sample"`).
+- **Minimum Sample Gate:** Both $\tau_b$ and $\rho$ are computed **only when complete paired $n \ge 5$** (otherwise suppressed as `null` with `"insufficient_sample"` in `note`).
+- **Zero-Variance / Tie-Exhaustion Guard:** If all non-null values in $X$ or all non-null values in $Y$ are identical (zero rank variance / tie exhaustion where $(P + Q + T)(P + Q + U) = 0$ in $\tau_b$, or midrank variance $= 0$ in $\rho$), suppress $\tau_b = \text{null}$ and $\rho = \text{null}$ (never `Double.NaN` or `0.0`) and append `"zero_variance"` to `note`.
 
 ### 4.2 Serial Autocorrelation Check ($\text{AR}(1)$)
-Repeated N-of-1 observations violate the i.i.d. assumption (McDonald et al., 2017). For every ordered daily or session time series ($n \ge 10$):
-1. Compute **lag-1 sample autocorrelation** $r_1$ on mean-centered series $e_t = y_t - \bar{y}$:
-   $$r_1 = \frac{\sum_{t=2}^{n} (e_t)(e_{t-1})}{\sum_{t=1}^{n} e_t^2}$$
-2. Compute **Durbin-Watson statistic** $d$:
-   $$d = \frac{\sum_{t=2}^{n} (e_t - e_{t-1})^2}{\sum_{t=1}^{n} e_t^2} \approx 2(1 - r_1)$$
-3. **Diagnostic Threshold:** When $|r_1| > 2 / \sqrt{n}$ (or $d < 1.5$ or $d > 2.5$ on ordered daily residuals), flag `autocorrelation_present` in `note` and rely strictly on block-resampling uncertainty rather than naive i.i.d. intervals.
+Repeated N-of-1 observations violate the i.i.d. assumption (McDonald et al., 2017). Order & gap handling are defined strictly by series domain:
+- **Series Ordering & Gap Handling:**
+  - **Session-ordered series:** Order valid non-null sessions chronologically by `startedAtMs` (tie-breaking deterministically by `id`), indexed $t = 1, \dots, n$. Form adjacent pairs $(e_t, e_{t-1})$ for $t = 2, \dots, n$; requires $n \ge 10$ valid sessions.
+  - **Daily calendar series:** Index by civil `date` (`YYYY-MM-DD`). Mean-center across all $n$ present non-null days ($e_t = y_t - \bar{y}$), and form lag-1 pairs strictly across **consecutive calendar days** $S_{\text{pairs}} = \{(t-1, t) : y_{t-1} \ne \text{null} \land y_t \ne \text{null} \land \text{date}(t) = \text{date}(t-1) + 1\text{ day}\}$. **Never bridge across missing/unlogged or `REST_DAY`/`ILLNESS_DAY` gaps.** Requires $m = |S_{\text{pairs}}| \ge 10$ valid consecutive-calendar-day pairs to estimate daily $r_1$ and $d$.
+- **Estimators:**
+  1. **Contiguous series** (session-ordered series with $n \ge 10$, or gap-free daily series where $m = n - 1 \ge 9$, though daily still requires $m \ge 10$): compute on $e_t = y_t - \bar{y}$:
+     $$r_1 = \frac{\sum_{t=2}^{n} e_t e_{t-1}}{\sum_{t=1}^{n} e_t^2}, \qquad d = \frac{\sum_{t=2}^{n} (e_t - e_{t-1})^2}{\sum_{t=1}^{n} e_t^2}$$
+  2. **Gapped daily calendar series** ($m = |S_{\text{pairs}}| < n - 1$ with $m \ge 10$): use the pair-matched energy denominator $D_{\text{pairs}} = \frac{1}{2}\sum_{(t-1,t)\in S_{\text{pairs}}} (e_t^2 + e_{t-1}^2)$ so omitted calendar gaps neither bridge lags nor artificially deflate $d$ toward $0$:
+     $$r_1 = \frac{\sum_{(t-1,t)\in S_{\text{pairs}}} e_t e_{t-1}}{D_{\text{pairs}}}, \qquad d = \frac{\sum_{(t-1,t)\in S_{\text{pairs}}} (e_t - e_{t-1})^2}{D_{\text{pairs}}}$$
+- **Zero-Variance Guard:** If all valid values in the series are identical ($\sum_{t=1}^{n} e_t^2 = 0$ or $D_{\text{pairs}} = 0$), suppress $r_1 = \text{null}$ and $d = \text{null}$ (never `Double.NaN` or `0.0`), keep `autocorrelation_present = null`, and append `"zero_variance"` to `note`.
+- **Small-$n$ Sample Gate ($n < 10$ or $m < 10$):** When a session series has $n < 10$ or a daily calendar series has $m < 10$ valid consecutive pairs, do not estimate $r_1$ or $d$ ($r_1 = \text{null}, d = \text{null}$) and keep `autocorrelation_present = null`.
+- **Diagnostic Trigger Rule:** Note that $d \approx 2(1 - r_1)$ is an asymptotic large-$n$ approximation that can diverge on small-$n$ boundary spikes (e.g., $n = 10$ extreme endpoints where $|r_1| \le 2/\sqrt{n}$ while $d < 1.5$). Define the primary boolean trigger deterministically as:
+  $$\text{autocorrelation\_present} = \left(|r_1| > \frac{2}{\sqrt{k}}\right) \lor (d < 1.5) \lor (d > 2.5)$$
+  where $k = n$ for contiguous session series and $k = m$ for gapped daily series. When `true`, append `"autocorrelation_present"` to `note` and rely strictly on block-resampling uncertainty rather than naive i.i.d. intervals.
 
-### 4.3 Block-Bootstrap Confidence / Uncertainty Intervals
-To construct 95% uncertainty intervals (`ciLow`, `ciHigh`) for within-person medians, means, or correlation estimates without assuming normality or independence:
-- Use a **Moving-Block Bootstrap** (Künsch, 1989, DOI: `10.1214/aos/1176347265`) or **Stationary Bootstrap** with random geometric block lengths (Politis & Romano, 1994, DOI: `10.1080/01621459.1994.10476870`) preserving short-range serial dependence.
-- **Deterministic Parameters (for reproducible Kotlin `AnalyticsEngine` tests):**
-  - Default block length $b = \max(1, \lfloor n^{1/3} \rfloor)$ when $|r_1| \le 2/\sqrt{n}$, or $b = \max(2, \lceil n^{1/3} \cdot (1 + |r_1|) \rceil)$ when serial correlation is flagged.
-  - Resample $B = 2{,}000$ bootstrap replicates using a fixed deterministic PRNG seed in unit/verification suites so `ciLow`/`ciHigh` are reproducible and percentile-based (`2.5th`, `97.5th`).
-  - Suppress (`ciLow = null, ciHigh = null`) whenever $n < 5$ or all values are identical ($\text{IQR} = 0$ and $\text{SD} = 0$).
+### 4.3 Canonical Block-Bootstrap Confidence / Uncertainty Intervals
+To construct 95% uncertainty intervals (`ciLow`, `ciHigh`) for within-person medians or correlation estimates without assuming normality or independence, `AnalyticsEngine` uses **one canonical deterministic algorithm** (Künsch, 1989, DOI: `10.1214/aos/1176347265`):
+- **Algorithm:** **Circular Moving-Block Bootstrap** over the chronologically ordered series of length $n$ (for paired correlations, resample aligned $(x_i, y_i)$ pairs in chronological order). Concatenate $\lceil n / b \rceil$ contiguous blocks of length $b$ with circular index wrapping `(start + j) % n` ($j \in \{0, \dots, b - 1\}$), then truncate the concatenated resample to exact length $n$.
+- **Deterministic Block Length $b$:**
+  - When $n \in [5, 9]$ (or `autocorrelation_present == null` / `false`): fix $b = \max(1, \lfloor \operatorname{cbrt}(n) \rfloor)$ using exact integer cube-root floor ($b = 1$ for $n \in [5, 7]$ and $b = 2$ for $n \in [8, 9]$).
+  - When `autocorrelation_present == true` (triggered by $|r_1| > 2/\sqrt{k}$, $d < 1.5$, or $d > 2.5$): fix $b = \max(2, \lceil \operatorname{cbrt}(n) \cdot (1 + |r_1|) \rceil)$.
+- **Deterministic Resampling & Percentiles:** Draw $B = 2{,}000$ bootstrap replicates using Kotlin's built-in deterministic PRNG `kotlin.random.Random(42L)` (`nextInt(n)` for each block's `start` index), and report linear-interpolated 95% percentile bounds `[q_{0.025}, q_{0.975}]` (`ciLow`, `ciHigh`).
+- **Suppression & Skewed Ordinal Streak Guards:**
+  1. If $n < 5$: suppress `ciLow = null, ciHigh = null` and include `"insufficient_sample"` in `note`.
+  2. If all values are identical ($\text{SD} = 0$, hence $\text{IQR} = 0$): suppress `ciLow = null, ciHigh = null` and append `"zero_variance"` to `note`.
+  3. If $\text{IQR} = 0$ while $\text{SD} > 0$ (skewed discrete/ordinal concentration where $\ge 50\%$ of observations tie at the median, e.g., `[4,4,4,4,4,4,4,5]`): suppress median `ciLow = null, ciHigh = null` (never emit a deceptive zero-width `[4.0, 4.0]` median CI) and append `"zero_iqr_skew"` to `note`, while retaining `median`, `iqr = 0.0`, `min`, `max`, `mean`, and `sd`.
 
 ---
 
