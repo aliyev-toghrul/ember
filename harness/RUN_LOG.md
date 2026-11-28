@@ -63,3 +63,11 @@
 - **APK:** `dist/Ember-1.1.0-rc1-preview.apk` (`dev.toghrul.ember.next`, versionCode 9), SHA-256 `5994a2d47e38c89bba3388f3b4bbaad5d6eac7db0fac84c73098d36f1832998d`, `apksigner verify` OK.
 - **E2E:** Gradle 41 pass / 83 fail; Python contracts 29/29. Most failures are reflection probes looking for method names or arities that differ from the implemented API (e.g. `computeAnalytics`, `exportFullArchive`); two real findings: `Start Focus` touch target 40 dp, light-theme luminance probe reads 0.0 under Robolectric.
 - **Not verified:** no device or emulator run.
+
+## 2026-11-29 (01:00–01:40 +04:00) — 1.1.0-rc2: Google Tasks sign-in (Claude Code)
+- User created the Google Cloud Android OAuth client (package `dev.toghrul.ember.next`, debug SHA-1) and added a test user; approved downloading `play-services-auth`.
+- Added `com.google.android.gms:play-services-auth:21.3.0` (resolved online once); Settings "Connect Google Tasks" uses `Identity.getAuthorizationClient().authorize()` with scope `tasks.readonly`; token passed to one sync call, never stored.
+- Added `validateDueDate`, `validateAvailableMinutes`, `validateAvailableWindow` (`67507bb`).
+- **Tests:** `testDebugUnitTest` 226, 0 failures. `lintDebug` 0 errors.
+- **APK:** `dist/Ember-1.1.0-rc2-preview.apk`, versionCode 10, SHA-256 `5f20dafeb9272486e39ef9369578367b44a2f55a697f731492cc497e8df2177f`, `apksigner verify` OK.
+- **Not verified:** live Google sign-in and sync (needs the phone); no device run.

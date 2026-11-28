@@ -1,17 +1,17 @@
-# Ember 1.1.0-rc1
+# Ember 1.1.0-rc2
 
 Debug-signed preview build. Not yet tested on a physical device or emulator.
 
 ## Install
 
-Copy `dist/Ember-1.1.0-rc1-preview.apk` to the phone and open it (allow "install unknown apps" for your file
-manager once), or run `adb install -r dist/Ember-1.1.0-rc1-preview.apk`.
+Copy `dist/Ember-1.1.0-rc2-preview.apk` to the phone and open it (allow "install unknown apps" for your file
+manager once), or run `adb install -r dist/Ember-1.1.0-rc2-preview.apk`.
 
 It installs as **Ember 1.1** (`dev.toghrul.ember.next`) beside Ember 0.5.0. Nothing is shared or migrated in place.
 To bring data over: export a backup in the old app (Settings), then import it in Ember 1.1. Import replaces the
 data in Ember 1.1 and turns reminders off until you enable them again. Keep reminders on in only one app.
 
-Updating from alpha1: open the new APK and choose Update. Same app ID and signing key; export a backup first.
+Updating from alpha1 or rc1: open the new APK and choose Update. Same app ID and signing key; export a backup first.
 
 ## What works
 
@@ -31,7 +31,9 @@ Updating from alpha1: open the new APK and choose Update. Same app ID and signin
 
 ## Needs setup
 
-- **Google Tasks** (read-only): shows "not configured" until an OAuth client and sign-in flow are added.
+- **Google Tasks** (read-only): Settings → **Connect Google Tasks** → pick your Google account → allow read-only access.
+  Your tasks appear as Ember tasks. Ember never changes Google Tasks. Works only with this laptop's build (its signing key
+  is registered with Google) and the Google account added as a test user. Not yet tried on a real phone.
 - **Phone usage**: needs Usage Access, granted from Settings in the app.
 
 ## Known limits

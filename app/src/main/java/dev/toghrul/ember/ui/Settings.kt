@@ -1,7 +1,11 @@
 package dev.toghrul.ember.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +29,24 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
     val scope = rememberCoroutineScope()
     val requestAlerts = rememberAlertPermissionRequest { model.resume() }
     var pendingImport by remember { mutableStateOf<String?>(null) }
+    var connecting by remember { mutableStateOf(false) }
+    // The access token is short-lived and only passed to one sync call; it is never stored.
+    val tasksConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        connecting = false
+        val token = runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data).accessToken }.getOrNull()
+        if (token != null) model.syncGoogleTasks(token) else model.reportError("Google Tasks was not connected.")
+    }
+    fun connectGoogleTasks() {
+        connecting = true
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(GoogleTasksApiClient.READONLY_SCOPE))).build()
+        Identity.getAuthorizationClient(context).authorize(request)
+            .addOnSuccessListener { auth ->
+                val pending = auth.pendingIntent
+                if (auth.hasResolution() && pending != null) tasksConsent.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+                else { connecting = false; auth.accessToken?.let(model::syncGoogleTasks) ?: model.reportError("Google Tasks was not connected.") }
+            }
+            .addOnFailureListener { connecting = false; model.reportError("Google sign-in is not available on this device.") }
+    }
     var anonymizeArchive by remember { mutableStateOf(false) }
     var pendingArchiveFormat by remember { mutableStateOf("json") }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -105,16 +127,17 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Google Tasks (read-only)", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Status: ${sync?.lastStatus ?: "Not configured"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks",
+                        "Status: ${sync?.lastStatus?.let { if (it == "NO_CREDENTIALS") "Not connected" else it } ?: "Not connected"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks",
                         color = EmberColors.Muted,
                     )
                     if (sync?.lastError != null) {
                         Text(sync.lastError, color = EmberColors.Gold, style = MaterialTheme.typography.bodySmall)
                     }
                     OutlinedButton(
-                        onClick = { model.syncGoogleTasks(null) },
+                        onClick = ::connectGoogleTasks, enabled = !connecting,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Check Google Tasks sync") }
+                    ) { Text(if (connecting) "Connecting…" else if (sync?.lastStatus == "OK" || sync?.lastStatus == "NOT_MODIFIED") "Sync Google Tasks now" else "Connect Google Tasks") }
+                    Text("Read-only. Ember never changes your Google Tasks.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

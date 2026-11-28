@@ -13,8 +13,8 @@ android {
         applicationId = "dev.toghrul.ember"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.1.0-rc1"
+        versionCode = 10
+        versionName = "1.1.0-rc2"
         manifestPlaceholders["appLabel"] = "Ember"
     }
     buildTypes {
@@ -57,6 +57,8 @@ dependencies {
     implementation("androidx.work:work-runtime:2.12.0")
     ksp("androidx.room:room-compiler:2.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // Google Tasks sign-in only (Identity AuthorizationClient); no other Play services.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")

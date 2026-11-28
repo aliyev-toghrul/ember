@@ -1,10 +1,10 @@
 # Ember V1.1 — Resume Checkpoint
 
 > **STATUS (2026-11-29 01:30 +04:00):** ACTIVE under Claude Code; it is the only writer (AGY stopped). Do not run two agents on this tree.
-> **Done:** S0–S3, S4–S7 drafts reviewed → **1.1.0-rc1** (`b814385`), APK `dist/Ember-1.1.0-rc1-preview.apk`. Evidence in `RUN_LOG.md`.
+> **Done:** S0–S3, S4–S7 → **1.1.0-rc2**, APK `dist/Ember-1.1.0-rc2-preview.apk` (Google Tasks sign-in added). Evidence in `RUN_LOG.md`.
 > **Next:**
 > 1. Reading tracker (long-term goal, target date, daily page) — waiting for user choice: main DB v7 (needs e2e harness update) or separate DB.
-> 2. Google Tasks live sign-in — waiting for user's Cloud setup ("done") and approval to download `play-services-auth`. Steps: `docs/integration/google-tasks.md`.
+> 2. Google Tasks: Cloud setup done, sign-in built; needs a live try on the phone.
 > 3. E2E: most remaining failures are probe name/arity mismatches against the implemented API; 3 assertions wait on the FLEXIBLE→COUNTDOWN decision (`KNOWN_ISSUES.md` §4).
 > 4. Device smoke test of rc1 by the user.
 
