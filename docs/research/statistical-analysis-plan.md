@@ -38,11 +38,13 @@ data class DescriptiveSummary(
     val max: Double?,              // null if n == 0
     val mean: Double?,             // null if n == 0
     val sd: Double?,               // sample SD (n - 1); null if n < 2
-    val ciLow: Double?,            // null if n < 5, SD == 0, or IQR == 0
-    val ciHigh: Double?,           // null if n < 5, SD == 0, or IQR == 0
-    val note: String               // surfaces "insufficient_sample", "zero_variance", "zero_iqr_skew", "autocorrelation_present", etc.
+    val ciLow: Double?,            // null if n < 5, SD == 0, IQR == 0 (median), or bootstrap_degenerate
+    val ciHigh: Double?,           // null if n < 5, SD == 0, IQR == 0 (median), or bootstrap_degenerate
+    val note: String               // surfaces "insufficient_sample", "zero_variance", "zero_iqr_skew", "bootstrap_degenerate", "autocorrelation_present", etc.
 )
 ```
+
+- **Deterministic Quantile Estimator (R-7 Linear Interpolation):** All sample quantiles (`q25`, `median`, `q75`) and §4.3 bootstrap percentile bounds (`[q_{0.025}, q_{0.975}]`) MUST use **R-7 linear interpolation** (`p * (m - 1)`): given a sorted ascending array $x_0 \le x_1 \le \dots \le x_{m-1}$ of length $m \ge 1$ and probability $p \in [0, 1]$, compute $h = p \cdot (m - 1)$, $lo = \lfloor h \rfloor$, $hi = \lceil h \rceil$, and $f = h - lo$, returning $q_p = x_{lo} + f \cdot (x_{hi} - x_{lo})$.
 
 ### 2.1 Subgroup & Uncertainty Suppression Rule (`n < 5`)
 - **Rule:** Whenever a metric or subgroup stratum has **$n < 5$** valid non-null observations:
@@ -101,13 +103,14 @@ Repeated N-of-1 observations violate the i.i.d. assumption (McDonald et al., 201
 To construct 95% uncertainty intervals (`ciLow`, `ciHigh`) for within-person medians or correlation estimates without assuming normality or independence, `AnalyticsEngine` uses **one canonical deterministic algorithm** (Künsch, 1989, DOI: `10.1214/aos/1176347265`):
 - **Algorithm:** **Circular Moving-Block Bootstrap** over the chronologically ordered series of length $n$ (for paired correlations, resample aligned $(x_i, y_i)$ pairs in chronological order). Concatenate $\lceil n / b \rceil$ contiguous blocks of length $b$ with circular index wrapping `(start + j) % n` ($j \in \{0, \dots, b - 1\}$), then truncate the concatenated resample to exact length $n$.
 - **Deterministic Block Length $b$:**
-  - When $n \in [5, 9]$ (or `autocorrelation_present == null` / `false`): fix $b = \max(1, \lfloor \operatorname{cbrt}(n) \rfloor)$ using exact integer cube-root floor ($b = 1$ for $n \in [5, 7]$ and $b = 2$ for $n \in [8, 9]$).
-  - When `autocorrelation_present == true` (triggered by $|r_1| > 2/\sqrt{k}$, $d < 1.5$, or $d > 2.5$): fix $b = \max(2, \lceil \operatorname{cbrt}(n) \cdot (1 + |r_1|) \rceil)$.
-- **Deterministic Resampling & Percentiles:** Draw $B = 2{,}000$ bootstrap replicates using Kotlin's built-in deterministic PRNG `kotlin.random.Random(42L)` (`nextInt(n)` for each block's `start` index), and report linear-interpolated 95% percentile bounds `[q_{0.025}, q_{0.975}]` (`ciLow`, `ciHigh`).
-- **Suppression & Skewed Ordinal Streak Guards:**
+  - **Univariate series:** When $n \in [5, 9]$ (or `autocorrelation_present == null` / `false`), fix $b = \max(1, \lfloor \operatorname{cbrt}(n) \rfloor)$ using exact integer cube-root floor ($b = 1$ for $n \in [5, 7]$ and $b = 2$ for $n \in [8, 9]$). When `autocorrelation_present == true` (triggered by $|r_1| > 2/\sqrt{k}$, $d < 1.5$, or $d > 2.5$), fix $b = \max(2, \lceil \operatorname{cbrt}(n) \cdot (1 + |r_1|) \rceil)$.
+  - **Paired $(X, Y)$ correlation series:** When $n \in [5, 9]$, fix $b = \max(1, \lfloor \operatorname{cbrt}(n) \rfloor)$. When $n \ge 10$, evaluate §4.2 separately on $X$ and $Y$; if **either** series triggers `autocorrelation_present == true`, set $r_{1,\text{pair}} = \max(|r_{1,X}|, |r_{1,Y}|)$ (using whichever $r_1$ is non-null, or `0.0` if $d$ triggered without a non-null $r_1$) and fix $b = \max(2, \lceil \operatorname{cbrt}(n) \cdot (1 + r_{1,\text{pair}}) \rceil)$; otherwise fix $b = \max(1, \lfloor \operatorname{cbrt}(n) \rfloor)$.
+- **Deterministic Resampling & Percentiles:** Draw $B = 2{,}000$ bootstrap replicates using Kotlin's built-in deterministic PRNG `kotlin.random.Random(42L)` (`nextInt(n)` for each block's `start` index), and report 95% percentile bounds `[q_{0.025}, q_{0.975}]` (`ciLow`, `ciHigh`) via §2 **R-7 linear interpolation** (`p * (m - 1)` over the sorted valid replicate array of length $m$).
+- **Suppression, Skewed Ordinal Streak & Degenerate Replicate Guards:**
   1. If $n < 5$: suppress `ciLow = null, ciHigh = null` and include `"insufficient_sample"` in `note`.
-  2. If all values are identical ($\text{SD} = 0$, hence $\text{IQR} = 0$): suppress `ciLow = null, ciHigh = null` and append `"zero_variance"` to `note`.
+  2. If all values in a univariate series—or all values in $X$ or $Y$ of the observed pair—are identical ($\text{SD} = 0$, hence $\text{IQR} = 0$): suppress `ciLow = null, ciHigh = null` and append `"zero_variance"` to `note`.
   3. If $\text{IQR} = 0$ while $\text{SD} > 0$ (skewed discrete/ordinal concentration where $\ge 50\%$ of observations tie at the median, e.g., `[4,4,4,4,4,4,4,5]`): suppress median `ciLow = null, ciHigh = null` (never emit a deceptive zero-width `[4.0, 4.0]` median CI) and append `"zero_iqr_skew"` to `note`, while retaining `median`, `iqr = 0.0`, `min`, `max`, `mean`, and `sd`.
+  4. **Degenerate / `zero_variance` correlation bootstrap replicates:** When a resampled $(X^*, Y^*)$ pair yields `null` (`zero_variance` per §4.1), exclude that `null` replicate from the sorted percentile array (NEVER insert `Double.NaN` or `0.0`). If $m \ge 1{,}000$ valid replicates remain, compute `[q_{0.025}, q_{0.975}]` via R-7 interpolation on those $m$ valid replicates; if fewer than `1,000` ($< 50\%$ of $B = 2{,}000$) valid replicates remain, suppress `ciLow = null, ciHigh = null` and append `"bootstrap_degenerate"` to `note`.
 
 ---
 
