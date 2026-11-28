@@ -69,11 +69,19 @@ class AndroidUsagePlatform(context:android.content.Context):UsagePlatform {
             android.app.usage.UsageEvents.Event.ACTIVITY_STOPPED -> UsageEventType.STOP
             android.app.usage.UsageEvents.Event.DEVICE_STARTUP -> UsageEventType.STARTUP
             android.app.usage.UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEventType.SHUTDOWN
+            android.app.usage.UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
+            android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
+            android.app.usage.UsageEvents.Event.KEYGUARD_SHOWN -> UsageEventType.KEYGUARD_SHOWN
+            android.app.usage.UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
             else -> UsageEventType.OTHER
         }
         return when(type) {
             android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND -> UsageEventType.RESUME
             android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND -> UsageEventType.PAUSE
+            android.app.usage.UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
+            android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
+            android.app.usage.UsageEvents.Event.KEYGUARD_SHOWN -> UsageEventType.KEYGUARD_SHOWN
+            android.app.usage.UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
             else -> UsageEventType.OTHER
         }
     }

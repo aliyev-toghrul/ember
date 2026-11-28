@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         launchIntent = intent
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         setContent { EmberTheme { EmberApp(activity = this) } }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); launchIntent = intent }
@@ -108,7 +108,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
         if(screen == "work" && workTrail.isNotEmpty()) { sessionId = workTrail.last(); workTrail = workTrail.dropLast(1); return }
         if(screen == "work" && workBack == "recallPractice") promptId = workOriginPrompt
         if(screen == "workEditor") saved.removeState("workEditor:$sessionId:$promptId")
-        screen = when(screen) { "day"->dayBack;"calendar"->"root";"editor" -> editorBack; "detail" -> previousScreen; "focus" -> focusBack; "notebook" -> notebookBack; "prepare" -> "root"; "work" -> workBack; "workEditor" -> "work"; "recallEdit" -> recallBack; "recallPractice" -> "root"; else -> "root" } }
+        screen = when(screen) { "day"->dayBack;"calendar"->"root";"planner"->"root";"editor" -> editorBack; "detail" -> previousScreen; "focus" -> focusBack; "notebook" -> notebookBack; "prepare" -> "root"; "work" -> workBack; "workEditor" -> "work"; "recallEdit" -> recallBack; "recallPractice" -> "root"; else -> "root" } }
     fun openCalendar() {calendarMonth=YearMonth.from(state.today).toString();calendarDay=state.today.toString();screen="calendar"}
     fun openTodayDetails() {calendarMonth=YearMonth.from(state.today).toString();calendarDay=state.today.toString();dayBack="root";screen="day"}
     BackHandler(enabled = screen != "root" && screen != "focus") { back() }
@@ -165,7 +165,8 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
         snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if(screen == "root") NavigationBar(containerColor = EmberColors.Background, tonalElevation = 0.dp) {
                 NavigationBarItem(selected = tab == "dashboard", onClick = { tab = "dashboard" }, icon = { Icon(Icons.Default.Home,null) }, label = { Text("Today") })
-                NavigationBarItem(selected = tab == "progress", onClick = { tab = "progress" }, icon = { BarMark() }, label = { Text("Progress") })
+                NavigationBarItem(selected = tab == "analytics", onClick = { tab = "analytics" }, icon = { BarMark() }, label = { Text("Stats") })
+                NavigationBarItem(selected = tab == "progress", onClick = { tab = "progress" }, icon = { Text("◈") }, label = { Text("Progress") })
                 NavigationBarItem(selected = tab == "recall", onClick = { tab = "recall" }, icon = { Text("?") }, label = { Text("Recall") })
             }
         }) { padding ->
@@ -214,10 +215,11 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                         else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Question no longer available · Back to Recall") }
                     }
                     "leaderboard" -> Column { TextButton(onClick = { screen = "root" }) { Text("Back to Progress") }; Box(Modifier.weight(1f)) { Leaderboard(state,::openTask) } }
+                    "planner" -> PlannerScreen(state, model, ::back, ::prepare, ::openTask)
                     "settings" -> Settings(state,model,{ screen = "root" },::openTask,usage)
                     "editor" -> if(selectedId != null && state.loading) CircularProgressIndicator()
                         else if(selectedId != null && selected == null) LaunchedEffect(Unit) { screen = editorBack }
-                        else TaskEditor(selected,state.categories,message,::back,model::addCategory) { name,description,category,icon,accent -> model.saveTask(selected,name,description,category,icon,accent) { saved.removeState(key); screen = editorBack } }
+                        else TaskEditor(selected,state.categories,message,::back,model::addCategory) { name,description,category,icon,accent,priority,dueDate -> model.saveTask(selected,name,description,category,icon,accent,priority,dueDate) { saved.removeState(key); screen = editorBack } }
                     "detail" -> if(selected != null) TaskDetail(selected,state,::back,{ editorBack = "detail"; screen = "editor" },
                         { model.setCompleted(selected.id,it) },{ model.saveNote(selected.id,it) },{ model.archive(selected.id,true) { screen = previousScreen } },
                         startFocus = { start(selected) }, notebook = { notebookBack = "detail"; screen = "notebook" }, focusControls = {
@@ -250,9 +252,10 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                         }
                         Box(Modifier.weight(1f)) {
                             when(tab) {
+                                "analytics" -> AnalyticsScreen(state, model, usageState, { screen = "planner" }, ::openCalendar)
                                 "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" },::openCalendar)
                                 "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
-                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails)
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails, { tab = "analytics" }, { screen = "planner" })
                             }
                         }
                     }

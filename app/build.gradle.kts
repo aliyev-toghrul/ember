@@ -13,8 +13,8 @@ android {
         applicationId = "dev.toghrul.ember"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.1.0-alpha1"
+        versionCode = 9
+        versionName = "1.1.0-rc1"
         manifestPlaceholders["appLabel"] = "Ember"
     }
     buildTypes {

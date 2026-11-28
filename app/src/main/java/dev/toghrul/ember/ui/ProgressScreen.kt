@@ -32,7 +32,8 @@ fun ProgressScreen(state: EmberState, model: EmberViewModel, error: String?, sta
         item { ScreenHeader(if (outcome == null) "Progress" else "Your roadmap", back = if (outcome == null) null else ({ selected = null })) }
         if (outcome == null) {
             if(calendar!=null) item {TextButton(onClick=calendar){Text("Calendar and day insights")}}
-            item { Text("Your work, its results, and where to go next.", color = EmberColors.Muted) }
+            item { RecordedTimeCard(state) }
+            item { PracticePoolCard(state) }
             items(state.growth.outcomes, key = { it.id }) { o ->
                 val owner = state.tasks.firstOrNull { it.id == o.taskId }
                 val steps = state.growth.milestones.filter { it.outcomeId == o.id && !it.archived }

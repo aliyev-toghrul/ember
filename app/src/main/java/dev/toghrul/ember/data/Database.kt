@@ -194,6 +194,14 @@ abstract class EmberDao {
         snapshot.experimentConfigs.forEach { saveExperimentConfig(it) }
         snapshot.dailyCheckins.forEach { saveDailyCheckin(it) }
     }
+
+    @Transaction
+    open suspend fun clearAllCoreAndV11Tables() {
+        invalidateUsageCollectors()
+        clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
+        clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
+        clearNextSteps(); clearSessionIntervals(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
+    }
 }
 
 class EmberTypeConverters {

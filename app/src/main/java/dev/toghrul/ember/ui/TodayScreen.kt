@@ -25,7 +25,8 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
     openWork: (String) -> Unit, progress: () -> Unit, recall: () -> Unit,
     addTask: () -> Unit, settings: () -> Unit, complete: (String, Boolean) -> Unit,
     usage: UsagePanelState? = null, refreshUsage: () -> Unit = {}, setupUsage: () -> Unit = {},
-    coreReadFailed: Boolean = false, retryCore: () -> Unit = {},calendar:(()->Unit)?=null,openUsageDay:(()->Unit)?=null) {
+    coreReadFailed: Boolean = false, retryCore: () -> Unit = {},calendar:(()->Unit)?=null,openUsageDay:(()->Unit)?=null,
+    openAnalytics: (() -> Unit)? = null, openPlanner: (() -> Unit)? = null) {
     val tasks = state.tasks.filter { !it.archived }
     val continuing = tasks.filter { task -> currentNextStep(task.id, state.nextSteps) != null || state.growth.outcomes.any { it.taskId == task.id && it.activeSlot == 1 } || state.growth.work.any { w -> w.savedAtMs != null && state.sessions.any { it.id == w.sessionId && it.taskId == task.id } } }
         .sortedByDescending { task -> state.sessions.filter { it.taskId == task.id }.maxOfOrNull { it.startedAtMs } ?: 0 }.take(3)
@@ -42,7 +43,11 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                     TextButton(onClick = settings) { Text("Settings") }
                 }
                 Text("Today", style = MaterialTheme.typography.headlineLarge, fontSize = 40.sp)
-                if(calendar!=null) TextButton(onClick=calendar) {Text("Calendar")}
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (calendar != null) TextButton(onClick = calendar) { Text("Calendar") }
+                    if (openAnalytics != null) TextButton(onClick = openAnalytics) { Text("Analytics") }
+                    if (openPlanner != null) TextButton(onClick = openPlanner) { Text("Plan next") }
+                }
                 if (tasks.isNotEmpty()) {
                     val done = tasks.count { statistics(it, state.completions, state.today).completedToday }
                     Spacer(Modifier.height(20.dp))
@@ -90,7 +95,15 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                             Text(task.name, style = MaterialTheme.typography.titleMedium, color = EmberColors.Text)
                         }
                     }
-                    Text("${stats.current} day streak · ${stats.total} recorded days", color = EmberColors.Muted)
+                    val metaParts = buildList {
+                        add("${stats.current} day streak · ${stats.total} recorded days")
+                        if (task.priority != TaskPriority.MEDIUM.value) {
+                            add(TaskPriority.fromValue(task.priority).name.lowercase().replaceFirstChar { it.uppercase() })
+                        }
+                        if (task.dueDate != null) add("Due ${task.dueDate}")
+                        if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) add("Google Tasks")
+                    }
+                    Text(metaParts.joinToString(" · "), color = EmberColors.Muted)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(onClick = { start(task.id) }) { Text("Focus") }
                         OutlinedButton(onClick = { complete(task.id, !stats.completedToday) }) {

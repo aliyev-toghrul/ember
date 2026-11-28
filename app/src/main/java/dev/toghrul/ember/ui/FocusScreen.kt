@@ -102,7 +102,7 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                     // The ring shows real countdown progress only; a stopwatch has no target to fill toward.
                     if(!stopwatch && session.activeSlot != null && session.durationMs > 0 && LocalDensity.current.fontScale <= 1.3f) {
                         CircularProgressIndicator(progress = { elapsedMillis(session, now).toFloat() / session.durationMs }, modifier = Modifier.size(260.dp),
-                            color = accent, trackColor = EmberColors.Raised, strokeWidth = 8.dp)
+                            color = accent, trackColor = EmberColors.Border, strokeWidth = 8.dp)
                     }
                     Text(formatTimer(shownMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
@@ -125,7 +125,7 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                 if(session.kind == SessionKind.FOCUS) {
                     if(session.status == SessionStatus.RUNNING) OutlinedButton(onClick = { command(SessionCommand.Pause(session.id,session.generation,interrupted = true)) {} },
                         enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Pause as interruption") }
-                    Button(onClick = { guard { command(SessionCommand.Finish(session.id,session.generation)) {} } },
+                    OutlinedButton(onClick = { guard { command(SessionCommand.Finish(session.id,session.generation)) {} } },
                         enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Finish session") }
                 }
                 TextButton(onClick = { guard { confirmCancel = true } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Cancel session") }

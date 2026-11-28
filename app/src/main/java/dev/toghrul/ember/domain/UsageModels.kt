@@ -17,7 +17,11 @@ data class UsageRequest(val requestId: String, val deviceId: String, val day: Lo
         return if(end>start) UsageRange(start,end) else null
     }
 }
-enum class UsageEventType { RESUME, PAUSE, STOP, STARTUP, SHUTDOWN, OTHER }
+enum class UsageEventType {
+    RESUME, PAUSE, STOP, STARTUP, SHUTDOWN,
+    SCREEN_INTERACTIVE, SCREEN_NON_INTERACTIVE, KEYGUARD_SHOWN, KEYGUARD_HIDDEN,
+    OTHER,
+}
 data class UsageEvent(val timestampMs: Long, val packageName: String?, val className: String?, val type: UsageEventType, val sourceOrder: Int=0)
 @Serializable
 data class OpenUsageActivity(val packageName:String,val className:String?,val startMs:Long)

@@ -41,4 +41,8 @@ interface UsageDao {
     @Query("DELETE FROM usage_intervals WHERE deviceId=:device AND collectionEpochId=:epoch AND episodeId=:episode AND provisional=1")
     suspend fun deleteProvisionalEpisode(device: String,epoch: String,episode: String)
     @Upsert suspend fun saveIntervals(values: List<UsageIntervalRecord>)
+    @Query("SELECT * FROM usage_windows ORDER BY deviceId, windowStartMs") suspend fun allWindows(): List<UsageWindowRecord>
+    @Query("SELECT * FROM usage_intervals ORDER BY deviceId, startMs, endMs") suspend fun allIntervals(): List<UsageIntervalRecord>
+    @Query("DELETE FROM usage_intervals") suspend fun clearAllIntervals()
+    @Query("DELETE FROM usage_windows") suspend fun clearAllWindows()
 }

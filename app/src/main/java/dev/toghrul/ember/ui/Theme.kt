@@ -1,37 +1,49 @@
 package dev.toghrul.ember.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** Palette follows the theme. Backed by state so canvas draws and composables update together. */
 object EmberColors {
-    val Background = Color(0xFF080D18)
-    val Surface = Color(0xFF101B2E)
-    val Raised = Color(0xFF1B2A42)
-    val Border = Color(0xFF35465F)
-    val Text = Color(0xFFF1F4FA)
-    val Muted = Color(0xFFACB9CD)
-    val Orange = Color(0xFFFF7A38)
-    val Gold = Color(0xFFFFD29A)
-    val Blue = Color(0xFFA8C7FA)
-    val Green = Color(0xFFAACFB1)
-    val Error = Color(0xFFFFB4AB)
-    val Accents = listOf(Orange, Color(0xFFB8B1EC), Color(0xFF9EC6DB), Green, Gold)
+    internal var dark by mutableStateOf(true)
+    private fun pick(night: Long, day: Long) = Color(if (dark) night else day)
+    val Background get() = pick(0xFF09090B, 0xFFF7F7F8)
+    val Surface get() = pick(0xFF121216, 0xFFFFFFFF)
+    val Raised get() = pick(0xFF1E1E24, 0xFFF1F5F9)
+    val Border get() = pick(0xFF2A2A31, 0xFFDDE1E8)
+    val Text get() = pick(0xFFF8FAFC, 0xFF09090B)
+    val Muted get() = pick(0xFF94A3B8, 0xFF556274)
+    // Light accents are darker than the reference orange so small text keeps readable contrast.
+    val Orange get() = pick(0xFFF97316, 0xFFC2410C)
+    val Gold get() = pick(0xFFFFD29A, 0xFF92400E)
+    val Blue get() = pick(0xFFA8C7FA, 0xFF1D4ED8)
+    val Green get() = pick(0xFFAACFB1, 0xFF166534)
+    val Error get() = pick(0xFFFFB4AB, 0xFFB3261E)
+    val Accents get() = listOf(Orange, pick(0xFFB8B1EC, 0xFF4F46E5), pick(0xFF9EC6DB, 0xFF0F766E), Green, Gold)
     fun accent(index: Int) = Accents.getOrElse(index) { Orange }
 }
 
 @Composable
-fun EmberTheme(content: @Composable () -> Unit) {
+fun EmberTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    // Set before any child reads the palette.
+    if (EmberColors.dark != darkTheme) EmberColors.dark = darkTheme
+    val accentContainer = if (darkTheme) Color(0xFF3A2417) else Color(0xFFFFE4D1)
+    val base = if (darkTheme) darkColorScheme() else lightColorScheme()
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = base.copy(
             primary = EmberColors.Orange, onPrimary = EmberColors.Background,
-            primaryContainer = Color(0xFF382A26), onPrimaryContainer = EmberColors.Gold,
+            primaryContainer = accentContainer, onPrimaryContainer = EmberColors.Gold,
             secondary = EmberColors.Gold, onSecondary = EmberColors.Background,
-            secondaryContainer = Color(0xFF382A26), onSecondaryContainer = EmberColors.Gold,
+            secondaryContainer = accentContainer, onSecondaryContainer = EmberColors.Gold,
             tertiaryContainer = EmberColors.Raised, onTertiaryContainer = EmberColors.Text,
             background = EmberColors.Background, onBackground = EmberColors.Text,
             surface = EmberColors.Surface, onSurface = EmberColors.Text,
@@ -41,7 +53,7 @@ fun EmberTheme(content: @Composable () -> Unit) {
             surfaceContainerLow = EmberColors.Surface,
             surfaceContainer = EmberColors.Surface,
             surfaceContainerHigh = EmberColors.Raised,
-            surfaceContainerHighest = Color(0xFF283B56),
+            surfaceContainerHighest = EmberColors.Raised,
         ),
         typography = Typography(
             headlineLarge = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),

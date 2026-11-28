@@ -55,3 +55,11 @@
 - **APK:** `dist/Ember-1.1.0-alpha1-preview.apk` (`dev.toghrul.ember.next`, versionCode 7), `apksigner verify` OK, SHA-256 `ca023b72db5c9b4d8e268ec997e7fcce137108fca9859f97d81393cf5d6a1e0b`.
 - **E2E (S3 tree, before the manual-log work-record fix):** Gradle 36 pass / 88 fail; Python 26 / 3. All F5 session tests pass. `PAIR-02`, `T1-F2-04`, `SCEN-05` fail on the §4 test defect.
 - **Not verified:** no emulator or device run; new session screens have no dedicated UI test.
+
+## 2026-11-29 (00:18–01:20 +04:00) — Takeover of AGY S4–S7 work and 1.1.0-rc1 (Claude Code)
+- **Context:** AGY wrote S4–S7 code into the working tree between 00:01 and 00:14 while Claude Code was building B. AGY was then stopped by the user; Claude Code is the only writer since 00:18. The mixed beta1 APK was renamed `dist/DO-NOT-INSTALL-beta1-mixed-edits.apk`.
+- **Review fixes:** test compile error in `UsageCorrelationTest`; CSV formula-injection guard in `DataLifecycleManager`; missing IQR / Spearman rho shown as `n/a` instead of `0.0` (`AskEmberEngine`, `AnalyticsScreen`). Added practice pool (lifetime recorded hours per task vs 10,000 h reference).
+- **Tests:** `testDebugUnitTest` 225 tests, 0 failures. `lintDebug` 0 errors (Metaspace raised to 768m on the command line).
+- **APK:** `dist/Ember-1.1.0-rc1-preview.apk` (`dev.toghrul.ember.next`, versionCode 9), SHA-256 `5994a2d47e38c89bba3388f3b4bbaad5d6eac7db0fac84c73098d36f1832998d`, `apksigner verify` OK.
+- **E2E:** Gradle 41 pass / 83 fail; Python contracts 29/29. Most failures are reflection probes looking for method names or arities that differ from the implemented API (e.g. `computeAnalytics`, `exportFullArchive`); two real findings: `Start Focus` touch target 40 dp, light-theme luminance probe reads 0.0 under Robolectric.
+- **Not verified:** no device or emulator run.

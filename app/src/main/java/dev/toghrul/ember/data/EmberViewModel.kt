@@ -38,6 +38,19 @@ data class EmberState(
     val preferences: List<TaskPreferencesRecord> = emptyList(),
     val nextSteps: List<NextStepRecord> = emptyList(),
     val growth: GrowthState = GrowthState(),
+    val availableTimeEntries: List<AvailableTimeEntryRecord> = emptyList(),
+    val googleTaskLists: List<GoogleTaskListRecord> = emptyList(),
+    val syncStates: List<SyncStateRecord> = emptyList(),
+    val experimentConfigs: List<ExperimentConfigRecord> = emptyList(),
+    val dailyCheckins: List<DailyCheckinRecord> = emptyList(),
+)
+
+private data class V11State(
+    val availableTimeEntries: List<AvailableTimeEntryRecord> = emptyList(),
+    val googleTaskLists: List<GoogleTaskListRecord> = emptyList(),
+    val syncState: SyncStateRecord? = null,
+    val experimentConfigs: List<ExperimentConfigRecord> = emptyList(),
+    val dailyCheckins: List<DailyCheckinRecord> = emptyList(),
 )
 
 class EmberViewModel(application: Application) : AndroidViewModel(application) {
@@ -50,10 +63,26 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     private val notification = MutableStateFlow<String?>(null)
     val message = notification.asStateFlow()
     private val growth = combine(dao.observeOutcomes(), dao.observeMilestones(), dao.observeWorkRecords(), dao.observeRecallPrompts(), dao.observeRecallAttempts()) { o, m, w, p, a -> GrowthState(o, m, w, p, a) }
+    private val v11 = combine(
+        dao.observeAvailableTimeEntries(),
+        dao.observeGoogleTaskLists(),
+        dao.observeSyncState(GOOGLE_TASKS_PROVIDER),
+        dao.observeExperimentConfig(),
+        dao.observeDailyCheckins(),
+    ) { avail, lists, sync, exp, checkins -> V11State(avail, lists, sync, exp, checkins) }
     private fun readCore() = combine(dao.observeTasks(), dao.observeCategories(), dao.observeCompletions(), dao.observeSessions(), dao.observePreferences()) { tasks, categories, entries, sessions, preferences ->
         EmberState(tasks, categories, entries, loading = false, sessions = sessions, preferences = preferences)
     }.combine(dao.observeNextSteps()) { state, nextSteps -> state.copy(nextSteps = nextSteps) }
         .combine(growth) { state, growth -> state.copy(growth = growth) }
+        .combine(v11) { state, extra ->
+            state.copy(
+                availableTimeEntries = extra.availableTimeEntries,
+                googleTaskLists = extra.googleTaskLists,
+                syncStates = listOfNotNull(extra.syncState),
+                experimentConfigs = extra.experimentConfigs,
+                dailyCheckins = extra.dailyCheckins,
+            )
+        }
         .combine(day) { state, today -> state.copy(today = today) }
 
     private val coreRetry = MutableStateFlow(0)
@@ -104,11 +133,36 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveTask(existing: TaskRecord?, name: String, description: String, categoryId: String?, icon: Int, accent: Int, onSaved: () -> Unit) = action(onSaved) {
+    fun saveTask(
+        existing: TaskRecord?,
+        name: String,
+        description: String,
+        categoryId: String?,
+        icon: Int,
+        accent: Int,
+        priority: Int = existing?.priority ?: TaskPriority.MEDIUM.value,
+        dueDate: String? = existing?.dueDate,
+        onSaved: () -> Unit,
+    ) = action(onSaved) {
         validateTaskFields(name, description, icon, accent)
+        require(priority in TaskPriority.LOW.value..TaskPriority.URGENT.value) { "Choose a valid task priority." }
+        val cleanDue = dueDate?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanDue != null) {
+            val parsed = try { LocalDate.parse(cleanDue) } catch (_: Exception) {
+                throw IllegalArgumentException("Enter due date as YYYY-MM-DD (e.g. 2026-12-15).")
+            }
+            require(parsed.toString() == cleanDue) { "Enter due date as YYYY-MM-DD." }
+        }
         require(categoryId == null || dao.categories().any { it.id == categoryId }) { "Choose an existing category." }
         val task = (existing ?: TaskRecord(UUID.randomUUID().toString(), name.trim())).copy(
-            name = name.trim(), description = description.trim(), categoryId = categoryId, icon = icon, accent = accent)
+            name = name.trim(),
+            description = description.trim(),
+            categoryId = categoryId,
+            icon = icon,
+            accent = accent,
+            priority = priority,
+            dueDate = cleanDue,
+        )
         store.mutate { dao.saveTask(task) }
     }
 
@@ -179,6 +233,157 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     fun importBackup(text: String) = action({ notification.value = "Backup restored." }) {
         store.restore(BackupCodec.decode(text))
         refreshDate()
+    }
+
+    fun saveAvailableTime(minutes: Int, date: LocalDate = LocalDate.now(), note: String? = null, onSaved: () -> Unit = {}) = action(onSaved) {
+        require(minutes in 1..MAX_SESSION_MINUTES) { "Available time must be between 1 and $MAX_SESSION_MINUTES minutes." }
+        val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+        require(cleanNote == null || cleanNote.length <= 1000) { "Keep note within 1,000 characters." }
+        val nowMs = store.clock().wallMs
+        store.mutate {
+            dao.saveAvailableTimeEntry(
+                AvailableTimeEntryRecord(
+                    id = UUID.randomUUID().toString(),
+                    date = date.toString(),
+                    availableMinutes = minutes,
+                    note = cleanNote,
+                    createdAtMs = nowMs,
+                ),
+            )
+        }
+        notification.value = "Available time saved."
+    }
+
+    fun deleteAvailableTime(id: String) = action {
+        store.mutate { dao.deleteAvailableTimeEntry(id) }
+    }
+
+    fun startExperiment(startDate: LocalDate = LocalDate.now(), hardwareMode: ExperimentHardwareMode = ExperimentHardwareMode.STANDARD) = action {
+        val nowMs = store.clock().wallMs
+        store.mutate {
+            dao.saveExperimentConfig(
+                ExperimentConfigRecord(
+                    id = "default",
+                    startDate = startDate.toString(),
+                    primaryDays = 30,
+                    plannedEndDate = startDate.plusDays(29).toString(),
+                    extensionCount = 0,
+                    extensionReason = null,
+                    status = ExperimentStatus.ACTIVE,
+                    stopReason = null,
+                    hardwareMode = hardwareMode,
+                    createdAtMs = nowMs,
+                    updatedAtMs = nowMs,
+                ),
+            )
+        }
+        notification.value = "30-day observational window started."
+    }
+
+    fun extendExperiment(config: ExperimentConfigRecord, reason: String) = action {
+        require(config.extensionCount < 3) { "Maximum of three 14-day extensions reached." }
+        val clean = reason.trim().ifEmpty { "Sample size adequacy thresholds not yet met." }
+        val nextCount = config.extensionCount + 1
+        val start = LocalDate.parse(config.startDate)
+        val newEnd = start.plusDays((config.primaryDays + nextCount * 14 - 1).toLong())
+        store.mutate {
+            dao.saveExperimentConfig(
+                config.copy(
+                    extensionCount = nextCount,
+                    plannedEndDate = newEnd.toString(),
+                    extensionReason = clean.take(1000),
+                    updatedAtMs = store.clock().wallMs,
+                ),
+            )
+        }
+        notification.value = "Extended observational window by 14 days."
+    }
+
+    fun stopExperiment(config: ExperimentConfigRecord, reason: String) = action {
+        val clean = reason.trim().ifEmpty { "Stopped by user." }
+        store.mutate {
+            dao.saveExperimentConfig(
+                config.copy(
+                    status = ExperimentStatus.STOPPED_EARLY,
+                    stopReason = clean.take(1000),
+                    updatedAtMs = store.clock().wallMs,
+                ),
+            )
+        }
+        notification.value = "Observational window closed."
+    }
+
+    fun setDailyCheckin(date: LocalDate, status: DailyCheckinStatus?, note: String? = null) = action {
+        val key = date.toString()
+        val nowMs = store.clock().wallMs
+        store.mutate {
+            if (status == null) {
+                dao.deleteDailyCheckin(key)
+            } else {
+                val existing = dao.dailyCheckin(key)
+                dao.saveDailyCheckin(
+                    DailyCheckinRecord(
+                        date = key,
+                        status = status,
+                        note = note?.trim()?.takeIf { it.isNotEmpty() }?.take(1000),
+                        recordedAtMs = existing?.recordedAtMs ?: nowMs,
+                        updatedAtMs = nowMs,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun syncGoogleTasks(accessToken: String? = null) = action {
+        val repo = GoogleTasksSyncRepository(store)
+        when (val res = repo.syncReadOnly(accessToken)) {
+            is GoogleTasksSyncResult.Synced ->
+                notification.value = if (res.notModified) "Google Tasks up to date." else "Synced ${res.tasksUpserted} tasks from ${res.listsSynced} lists."
+            is GoogleTasksSyncResult.MissingCredentials ->
+                notification.value = res.reason
+            is GoogleTasksSyncResult.Failed ->
+                notification.value = res.message
+        }
+    }
+
+    suspend fun loadUsageSnapshot(): Triple<UsageSourceRecord?, List<UsageWindowRecord>, List<UsageIntervalRecord>> =
+        withContext(Dispatchers.IO) {
+            val usageDao = store.db.usageDao()
+            Triple(usageDao.localSource(), usageDao.allWindows(), usageDao.allIntervals())
+        }
+
+    fun exportFullArchive(format: String, anonymizePackages: Boolean, onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    val manager = DataLifecycleManager(store)
+                    java.io.StringWriter().also { sw ->
+                        if (format == "csv") manager.exportFullArchiveCsv(sw, anonymizePackages)
+                        else manager.exportFullArchiveJson(sw, anonymizePackages)
+                    }.toString()
+                }
+                onReady(text)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                notification.value = (e as? IllegalArgumentException)?.message ?: "Couldn't prepare full archive export."
+            }
+        }
+    }
+
+    fun deleteAllUserData(confirmationToken: String, onDone: (DeleteVerificationResult) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    DataLifecycleManager(store).deleteAllUserData(confirmationToken)
+                }
+                refreshDate()
+                notification.value = if (result.completelyCleared) "All local Ember data deleted." else "Deletion incomplete."
+                onDone(result)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                notification.value = (e as? IllegalArgumentException)?.message ?: "Couldn't delete data."
+            }
+        }
     }
 
 }

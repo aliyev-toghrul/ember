@@ -64,6 +64,14 @@ fun replayUsage(events:List<UsageEvent>,range:UsageRange,seed:ReplayFrontier=Rep
             open.clear();unknownFrom=unknownFrom ?: at
             continue
         }
+        if(event.type==UsageEventType.SCREEN_NON_INTERACTIVE || event.type==UsageEventType.KEYGUARD_SHOWN) {
+            open.values.forEach { close(it, at, provisional = false) }
+            open.clear()
+            continue
+        }
+        if(event.type==UsageEventType.SCREEN_INTERACTIVE || event.type==UsageEventType.KEYGUARD_HIDDEN) {
+            continue
+        }
         val name=event.packageName?.takeIf {it.isNotBlank()} ?: continue
         val key=name to event.className
         when(event.type) {

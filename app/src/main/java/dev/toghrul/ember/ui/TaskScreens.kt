@@ -59,8 +59,17 @@ fun TaskDetail(task: TaskRecord, state: EmberState, back: () -> Unit, edit: () -
                 color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         Text(task.name, Modifier.padding(top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLarge)
-        Text("Created ${displayDate(Instant.ofEpochMilli(task.createdAt).atZone(ZoneId.systemDefault()).toLocalDate())}",
-            style = MaterialTheme.typography.labelSmall, color = EmberColors.Muted)
+        val priorityLabel = TaskPriority.fromValue(task.priority).name.lowercase().replaceFirstChar { it.uppercase() }
+        val sourceLabel = if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) "Google Tasks" else "Local"
+        Text(
+            buildString {
+                append("Created ${displayDate(Instant.ofEpochMilli(task.createdAt).atZone(ZoneId.systemDefault()).toLocalDate())}")
+                append(" · $sourceLabel · $priorityLabel priority")
+                if (task.dueDate != null) append(" · Due ${task.dueDate}")
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = EmberColors.Muted,
+        )
         if (task.description.isNotEmpty()) Text(task.description, Modifier.padding(top = 20.dp), style = MaterialTheme.typography.bodyLarge)
         Row(Modifier.fillMaxWidth().padding(vertical = 28.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stats.current.toString().padStart(2, '0'), fontSize = 72.sp, fontWeight = FontWeight.SemiBold,
@@ -111,13 +120,15 @@ fun TaskDetail(task: TaskRecord, state: EmberState, back: () -> Unit, edit: () -
 @Composable
 fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMessage: String?, back: () -> Unit,
                addCategory: (String, (String) -> Unit) -> Unit,
-               save: (String, String, String?, Int, Int) -> Unit) {
+               save: (String, String, String?, Int, Int, Int, String?) -> Unit) {
     val key = existing?.id ?: "new"
     var name by rememberSaveable(key) { mutableStateOf(existing?.name.orEmpty()) }
     var description by rememberSaveable(key) { mutableStateOf(existing?.description.orEmpty()) }
     var categoryId by rememberSaveable(key) { mutableStateOf(existing?.categoryId) }
     var icon by rememberSaveable(key) { mutableIntStateOf(existing?.icon ?: 0) }
     var accent by rememberSaveable(key) { mutableIntStateOf(existing?.accent ?: 0) }
+    var priority by rememberSaveable(key) { mutableIntStateOf(existing?.priority ?: TaskPriority.MEDIUM.value) }
+    var dueDate by rememberSaveable(key) { mutableStateOf(existing?.dueDate.orEmpty()) }
     var showCategory by rememberSaveable { mutableStateOf(false) }
     var categoryName by rememberSaveable { mutableStateOf("") }
     var categoryError by remember { mutableStateOf<String?>(null) }
@@ -137,6 +148,27 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
         OutlinedTextField(description, { if (it.length <= 2000) description = it }, label = { Text("Description (optional)") },
             placeholder = { Text("What counts as a good day for this task?") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 3,
             supportingText = { Text("${description.length} / 2,000") })
+        SectionTitle("Priority")
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TaskPriority.entries) { p ->
+                FilterChip(
+                    selected = priority == p.value,
+                    onClick = { priority = p.value },
+                    label = { Text(p.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                )
+            }
+        }
+        OutlinedTextField(
+            value = dueDate,
+            onValueChange = { if (it.length <= 10) dueDate = it },
+            label = { Text("Due date (optional, YYYY-MM-DD)") },
+            placeholder = { Text("2026-12-15") },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            singleLine = true,
+            trailingIcon = {
+                if (dueDate.isNotEmpty()) TextButton(onClick = { dueDate = "" }) { Text("Clear") }
+            },
+        )
         SectionTitle("Category")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { FilterChip(categoryId == null, { categoryId = null }, label = { Text("Uncategorized") }) }
@@ -167,7 +199,7 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
         }
         Button(onClick = {
             if (name.trim().isEmpty()) error = "Give your task a name."
-            else { saving = true; save(name, description, categoryId, icon, accent) }
+            else { saving = true; save(name, description, categoryId, icon, accent, priority, dueDate.trim().takeIf { it.isNotEmpty() }) }
         }, enabled = !saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(if (saving) "Saving…" else if (existing == null) "Create task" else "Save changes")
         }

@@ -42,10 +42,26 @@ class UsageStore(private val db: EmberDatabase,private val deviceId: String,priv
         }
         if(next==old) old else next.copy(revision=Math.addExact(old.revision,1)).also { dao.saveSource(it) }
     }
+    private suspend fun retentionCutoffMs(currentHourMs: Long): Long {
+        val rolling = maxOf(0L, currentHourMs - 30L * 24L * USAGE_HOUR_MS)
+        val activeStudyFloor = db.dao().experimentConfigs()
+            .filter { it.status == ExperimentStatus.ACTIVE }
+            .mapNotNull {
+                runCatching {
+                    java.time.LocalDate.parse(it.startDate)
+                        .atStartOfDay(java.time.ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
+                }.getOrNull()
+            }
+            .minOrNull()
+        return if (activeStudyFloor != null) minOf(rolling, maxOf(0L, activeStudyFloor)) else rolling
+    }
+
     /** Expired history is pruned even when collection is off or no new events arrive. */
     suspend fun maintainRetention(): UsageSourceRecord = db.withTransaction {
         prune()
-        val old=source();val cutoff=maxOf(0,Math.floorDiv(clock().wallMs,USAGE_HOUR_MS)*USAGE_HOUR_MS-30*24*USAGE_HOUR_MS)
+        val old=source();val cutoff=retentionCutoffMs(Math.floorDiv(clock().wallMs,USAGE_HOUR_MS)*USAGE_HOUR_MS)
         val cursor=old.processedThroughMs ?: maxOf(old.consentStartMs,old.readFloorMs)
         if(cursor>=cutoff) old else old.copy(processedThroughMs=cutoff,frontierJson=null,
             retainedFromMs=maxOf(old.retainedFromMs,cutoff),revision=Math.addExact(old.revision,1)).also { dao.saveSource(it) }
@@ -286,7 +302,7 @@ class UsageStore(private val db: EmberDatabase,private val deviceId: String,priv
 
     private suspend fun prune() {
         val currentHour=Math.floorDiv(clock().wallMs,USAGE_HOUR_MS)*USAGE_HOUR_MS
-        val cutoff=maxOf(0,currentHour-30*24*USAGE_HOUR_MS)
+        val cutoff=retentionCutoffMs(currentHour)
         var total=dao.totalWindowCount()
         val counts=dao.intervalCounts().associate { it.deviceId to it.count }.toMutableMap()
         val changed=mutableSetOf<String>()

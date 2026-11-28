@@ -25,6 +25,24 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
     val scope = rememberCoroutineScope()
     val requestAlerts = rememberAlertPermissionRequest { model.resume() }
     var pendingImport by remember { mutableStateOf<String?>(null) }
+    var anonymizeArchive by remember { mutableStateOf(false) }
+    var pendingArchiveFormat by remember { mutableStateOf("json") }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleteConfirmInput by remember { mutableStateOf("") }
+    val archiveExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if (uri != null) model.exportFullArchive(pendingArchiveFormat, anonymizeArchive) { text ->
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) }
+                            ?: throw java.io.IOException("No output stream")
+                    }
+                    model.reportError("Full archive (${pendingArchiveFormat.uppercase()}) exported.")
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { model.reportError("Couldn't write this archive. Try another location.") }
+            }
+        }
+    }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.exportBackup { text ->
             scope.launch {
@@ -80,6 +98,61 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             }
         }
         if (usage != null) item { UsageSettings(usage) }
+        item {
+            val sync = state.syncStates.firstOrNull { it.provider == GOOGLE_TASKS_PROVIDER }
+            val gtaskCount = state.tasks.count { it.sourceProvider == dev.toghrul.ember.domain.TaskSourceProvider.GOOGLE_TASKS }
+            Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Google Tasks (read-only)", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Status: ${sync?.lastStatus ?: "Not configured"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks",
+                        color = EmberColors.Muted,
+                    )
+                    if (sync?.lastError != null) {
+                        Text(sync.lastError, color = EmberColors.Gold, style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(
+                        onClick = { model.syncGoogleTasks(null) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Check Google Tasks sync") }
+                }
+            }
+        }
+        item {
+            Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Full research archive & deletion", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Exports all tables including phone usage (no OAuth secrets). Deletion permanently clears all local records.",
+                        color = EmberColors.Muted,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Anonymize app package names", modifier = Modifier.weight(1f))
+                        Switch(checked = anonymizeArchive, onCheckedChange = { anonymizeArchive = it })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                pendingArchiveFormat = "json"
+                                archiveExporter.launch("ember-archive-${state.today}.json")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Export JSON") }
+                        OutlinedButton(
+                            onClick = {
+                                pendingArchiveFormat = "csv"
+                                archiveExporter.launch("ember-archive-${state.today}.csv")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Export CSV") }
+                    }
+                    TextButton(
+                        onClick = { deleteConfirmInput = ""; showDeleteDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Delete all local data", color = EmberColors.Error) }
+                }
+            }
+        }
         item { DeliveryStatus(model::reportError, requestAlerts) }
         item {
             SectionTitle("Archived tasks", "${state.tasks.count { it.archived }} saved")
@@ -106,4 +179,31 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
         text = { Text("This replaces current tasks, sessions, notebook notes and history. Saved usage stays separate. Imported timers stop and reminders stay off until you enable them. Export your current data first to keep it.") },
         confirmButton = { TextButton(onClick = { val text = pendingImport!!; pendingImport = null; model.importBackup(text) }) { Text("Replace and restore") } },
         dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } })
+    if (showDeleteDialog) AlertDialog(
+        onDismissRequest = { showDeleteDialog = false },
+        title = { Text("Delete all local Ember data?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This permanently wipes all tasks, sessions, intervals, analytics history, and phone usage stored in this app. Type ${DataLifecycleManager.DELETE_CONFIRMATION_TOKEN} to confirm.")
+                OutlinedTextField(
+                    value = deleteConfirmInput,
+                    onValueChange = { deleteConfirmInput = it },
+                    singleLine = true,
+                    label = { Text("Confirmation phrase") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = deleteConfirmInput.trim() == DataLifecycleManager.DELETE_CONFIRMATION_TOKEN,
+                onClick = {
+                    val token = deleteConfirmInput.trim()
+                    showDeleteDialog = false
+                    model.deleteAllUserData(token) {}
+                },
+            ) { Text("Delete everything", color = EmberColors.Error) }
+        },
+        dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } },
+    )
 }
