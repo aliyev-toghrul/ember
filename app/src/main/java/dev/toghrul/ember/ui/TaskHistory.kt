@@ -45,7 +45,7 @@ fun TaskNotebook(task: TaskRecord, state: EmberState, back: () -> Unit, openSess
                     Text(s.title.ifBlank { if(s.kind == SessionKind.BREAK) "Break" else "Focus session" }, style = MaterialTheme.typography.titleMedium)
                     val stamp = Instant.ofEpochMilli(s.startedAtMs).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm z"))
                     Text(stamp, style = MaterialTheme.typography.labelSmall, color = EmberColors.Muted, modifier = Modifier.padding(top = 6.dp))
-                    Text("${formatTimer(s.durationMs - remainingMillis(s,now))} elapsed · ${s.status.name.lowercase()}", color = EmberColors.accent(task.accent), modifier = Modifier.padding(top = 8.dp))
+                    Text("${formatTimer(elapsedMillis(s,now))} recorded · ${s.status.name.lowercase()}", color = EmberColors.accent(task.accent), modifier = Modifier.padding(top = 8.dp))
                     if(s.note.isNotBlank()) Text(s.note, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
                     Text("Open entry", color = EmberColors.accent(task.accent), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
                 }

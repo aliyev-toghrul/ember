@@ -1,7 +1,7 @@
 # Ember V1.1 Project State
 
 > **Last Updated:** 2026-11-28 23:05 +04:00  
-> **Execution Status:** ACTIVE — Claude Code owns execution; Gate A (S2) PASS; S3 in progress.  
+> **Execution Status:** ACTIVE — Claude Code owns execution; Gate A (S2) PASS; S3 done; preview `1.1.0-alpha1` built; next: MVP (Today/Week/Month view, light theme).  
 > **Active Repository:** `/home/jowker/Projects/ember-v1.1` (branch `v1.1/main`)  
 > **Canonical Baseline:** `/home/jowker/Projects/ember` @ `main` (`0a92fe9`, `v0.5.0`, `versionCode = 6`, Room `v5`)
 
@@ -15,7 +15,7 @@
 | **M1.B** | S1 — Research Validation & Requirements Traceability | **DONE (Gate PASS 5/5)** | `30db084`, `f553d44`, `cd1c9c2` |
 | **M1.C** | S2 — Architecture, Room v6 Schema & Migrations, Backup v5, Harness | **DONE (Gate PASS)** | `f906a7a`, `8cbc47b` (`challenger_1`, `reviewer_1`, `reviewer_2b` APPROVE; `challenger_2b` PASS; `auditor_3` paused in Phase 4b) |
 | **E2E Track** | Parallel — Opaque-Box `e2e/` Suite (Tiers 1–4) | **RUN (57/152 before S3)** | Untracked sibling `e2e/` preserved (`43` fixtures, `152/152` invariants PASS) |
-| **M2** | S3 — Flexible Session Engine & Hybrid Objective | **IN PROGRESS** | — |
+| **M2** | S3 — Flexible Session Engine & Hybrid Objective | **DONE (unit + lint; device unverified)** | — |
 | **M3** | S4 — Task Management, Available Time & Google Tasks Sync | QUEUED | — |
 | **M4** | S5 — Android Phone-Usage Integration & Correlation | QUEUED | — |
 | **M5** | S6+S7 — 10-Dim Analytics, Recommender, Export & Deletion | QUEUED | — |

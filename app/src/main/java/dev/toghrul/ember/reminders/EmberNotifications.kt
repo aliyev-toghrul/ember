@@ -45,11 +45,13 @@ class EmberNotifications(private val context: Context) {
     fun timerNotification(s: SessionRecord, task: TaskRecord, now: ClockReading): Notification {
         val remaining = remainingMillis(s, now)
         val running = s.status == SessionStatus.RUNNING
+        val stopwatch = s.timingMode == TimingMode.OPEN_STOPWATCH
         val b = base(TIMER_CHANNEL).setContentTitle(task.name)
-            .setContentText("${if (s.kind == SessionKind.BREAK) "Break" else "Focus"} · ${if (running) "In progress" else "Paused · ${formatTimer(remaining)}"}")
+            .setContentText("${if (s.kind == SessionKind.BREAK) "Break" else "Focus"} · ${if (running) "In progress" else "Paused · ${formatTimer(if (stopwatch) elapsedMillis(s, now) else remaining)}"}")
             .setContentIntent(open(sessionId=s.id)).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, if(running) "Pause" else "Resume",timerAction(s)).build())
-        if (running && remaining > 0) b.setWhen(now.wallMs+remaining).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(remaining)
+        if (running && stopwatch) b.setWhen(now.wallMs - elapsedMillis(s, now)).setUsesChronometer(true)
+        else if (running && remaining > 0) b.setWhen(now.wallMs+remaining).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(remaining)
         return b.build()
     }
     fun showTimer(s: SessionRecord?, task: TaskRecord?, now: ClockReading) {

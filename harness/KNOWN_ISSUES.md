@@ -26,3 +26,6 @@
 
 ## 4. E2E Test Defect (open, needs user decision)
 Three `e2e/` assertions expect migrated sessions to store `timingMode = 'FLEXIBLE'`: `Tier1PersistenceAndSessionsTest.kt:87`, `Tier3DataAndIntegrationPairwiseTest.kt:137`, `Tier4UpgradeExportDeleteScenarioTest.kt:50`. Spec §4.1, ADR-004 and `migration-plan.md` require `MIGRATION_5_6` to store `'COUNTDOWN'`. The tests are wrong; they were not edited (the edit was denied by the Claude Code permission classifier). These stay failing until the user approves the change.
+
+## 5. Build memory (open)
+Running tests, lint and a second variant assemble in one Gradle JVM exhausts the 384 MB Metaspace cap. Run `assemblePreview` as its own command.

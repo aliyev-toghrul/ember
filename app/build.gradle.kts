@@ -13,11 +13,18 @@ android {
         applicationId = "dev.toghrul.ember"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "1.1.0-alpha1"
         manifestPlaceholders["appLabel"] = "Ember"
     }
     buildTypes {
+        // Installs beside the 0.5.0 app, so its data is never migrated in place.
+        create("preview") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".next"
+            manifestPlaceholders["appLabel"] = "Ember 1.1"
+            matchingFallbacks += listOf("debug")
+        }
         create("verification") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".verify"

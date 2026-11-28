@@ -1,7 +1,7 @@
 # Ember V1.1 — Resume Checkpoint
 
 > **STATUS:** ACTIVE under Claude Code since 2026-11-28. The AGY/Teamwork pause below is historical; do not restart those agents.
-> **Done:** S0, S1, S2 (gate closed, see `RUN_LOG.md`). **Now:** S3 flexible session engine. **Scope:** `docs/RELEASE_MVP.md`.
+> **Done:** S0, S1, S2 (gate closed), S3 + preview `1.1.0-alpha1` (see `RUN_LOG.md`). **Now:** MVP time view and light theme. **Scope:** `docs/RELEASE_MVP.md`.
 > **Open decision:** `KNOWN_ISSUES.md` §4 (E2E timing-mode assertions).
 
 ---

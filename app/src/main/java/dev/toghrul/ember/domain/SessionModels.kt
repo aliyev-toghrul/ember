@@ -11,7 +11,9 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.util.UUID
 
+/** Prefilled suggestion only. Any duration up to [MAX_SESSION_MINUTES] is accepted. */
 const val DEFAULT_FOCUS_MINUTES = 50
+const val MAX_SESSION_MINUTES = 24 * 60
 const val BREAK_DURATION_MS = 600_000L
 
 data class ClockReading(val wallMs: Long, val elapsedMs: Long, val bootCount: Int)
@@ -118,5 +120,3 @@ data class TaskPreferencesRecord(
     val deliveredCount: Int = 0,
     val suppressedDate: String? = null,
 )
-
-fun validateFocusMinutes(minutes: Int) { require(minutes in 1..180) { "Choose a duration from 1 to 180 minutes." } }

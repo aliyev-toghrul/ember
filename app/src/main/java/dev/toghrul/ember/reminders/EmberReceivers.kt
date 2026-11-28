@@ -28,8 +28,12 @@ object EmberRuntime {
             val dao=store.dao
             for(s in dao.sessions()) {
                 if(s.status==SessionStatus.RUNNING) {
+                    if(s.timingMode==TimingMode.OPEN_STOPWATCH) {
+                        dao.saveSession(s.copy(activeDurationMs=elapsedMillis(s,now),segmentElapsedMs=now.elapsedMs,bootCount=now.bootCount,deadlineWallMs=now.wallMs))
+                        continue
+                    }
                     val left=remainingMillis(s,now)
-                    if(left==0L) dao.saveSession(s.copy(status=SessionStatus.FINISHED,remainingMs=0,activeSlot=null,endedAtMs=now.wallMs,generation=UUID.randomUUID().toString()))
+                    if(left==0L) store.endSession(s,SessionStatus.FINISHED,now,minOf(now.wallMs,s.deadlineWallMs ?: now.wallMs))
                     else dao.saveSession(s.copy(remainingMs=left,segmentElapsedMs=now.elapsedMs,bootCount=now.bootCount,deadlineWallMs=now.wallMs+left))
                 }
             }
@@ -86,7 +90,7 @@ object EmberRuntime {
             if(n.tag?.startsWith("session:")==true && sessions.none{ "session:${it.id}"==n.tag && !it.reviewed }) notifications.manager.cancel(n.tag,n.id)
         }
         val deadlines=preferences.flatMap{listOfNotNull(it.nextReminderAtMs,it.followUpAtMs)}.toMutableList()
-        if(active?.status==SessionStatus.RUNNING) deadlines+=now.wallMs+remainingMillis(active,now)
+        if(active?.status==SessionStatus.RUNNING && active.timingMode==TimingMode.COUNTDOWN) deadlines+=now.wallMs+remainingMillis(active,now)
         AlarmScheduler(context).reconcile(deadlines.minOrNull(),now)
     }
 }

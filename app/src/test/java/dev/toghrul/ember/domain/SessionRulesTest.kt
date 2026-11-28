@@ -21,7 +21,7 @@ class SessionRulesTest {
     }
     @Test fun preferredDurationDefaultsToFiftyAndRejectsInvalidInput() {
         assertEquals(50, TaskPreferencesRecord("t").focusMinutes)
-        for (m in listOf(0, 181)) {
+        for (m in listOf(0, MAX_SESSION_MINUTES + 1)) {
             try { validateFocusMinutes(m); fail("Invalid duration accepted") } catch (_: IllegalArgumentException) { }
         }
     }

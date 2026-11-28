@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -124,5 +125,28 @@ val taskSymbols = listOf("</>", "ML", "λ", "{ }", "Σ", ">_")
 fun TaskSymbol(index: Int, accent: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(40.dp).background(accent.copy(alpha = 0.10f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
         Text(taskSymbols.getOrElse(index) { "</>" }, color = accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+/**
+ * Numeric stepper for optional values. `null` is shown as "Not recorded" and is a different state from any number;
+ * "Skip" returns to it.
+ */
+@Composable
+fun TickRulerStepper(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit,
+                     modifier: Modifier = Modifier, step: Int = 1, startAt: Int = (range.first + range.last) / 2, enabled: Boolean = true) {
+    Column(modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { onChange(value?.let { (it - step).coerceIn(range) } ?: startAt) }, enabled = enabled && value != range.first,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Lower $label" }) { Text("−") }
+            Text(value?.toString() ?: "Not recorded", modifier = Modifier.weight(1f).semantics { contentDescription = "$label: ${value ?: "not recorded"}" },
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = if (value == null) EmberColors.Muted else EmberColors.Text)
+            OutlinedButton(onClick = { onChange(value?.let { (it + step).coerceIn(range) } ?: startAt) }, enabled = enabled && value != range.last,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Raise $label" }) { Text("+") }
+            TextButton(onClick = { onChange(null) }, enabled = enabled && value != null,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Skip $label" }) { Text("Skip") }
+        }
     }
 }

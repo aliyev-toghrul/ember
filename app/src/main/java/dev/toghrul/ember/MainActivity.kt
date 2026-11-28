@@ -91,7 +91,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
         if(screen == "focus" && sessionId == null && active != null) sessionId = active.id
     }
     LaunchedEffect(active?.id, active?.generation, now.elapsedMs) {
-        if(active?.status == SessionStatus.RUNNING && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
+        if(active?.status == SessionStatus.RUNNING && active.timingMode == TimingMode.COUNTDOWN && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume();days.onResume() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { usage.onPause();days.onPause() }
@@ -120,17 +120,25 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
         sessionId = id; screen = "work"
     }
     fun prepare(id: String) { selectedId = id; screen = "prepare" }
-    fun start(task: TaskRecord, isBreak: Boolean = false, milestoneId: String? = null, firstStep: String? = null, expectedResult: String? = null) {
-        if(!isBreak) requestAlerts()
-        val minutes = state.preferences.firstOrNull { it.taskId == task.id }?.focusMinutes ?: DEFAULT_FOCUS_MINUTES
-        model.session(if(isBreak) SessionCommand.StartBreak(task.id) else SessionCommand.Start(task.id,minutes,milestoneId,firstStep,expectedResult)) { result ->
+    fun launch(command: SessionCommand, taskId: String) {
+        if(command is SessionCommand.Start) requestAlerts()
+        model.session(command) { result ->
             when(result) {
                 is CommandResult.Conflict -> conflictId = result.activeId
-                CommandResult.Applied -> { if(screen == "prepare") saved.removeState("prepare:${task.id}"); if(screen != "focus") focusBack = if(screen == "prepare") "root" else screen; sessionId = null; screen = "focus" }
+                CommandResult.Applied -> {
+                    val prepared = screen == "prepare"
+                    if(prepared) saved.removeState("prepare:$taskId")
+                    if(command is SessionCommand.LogManual) { screen = "root"; model.reportError("Work logged.") }
+                    else { if(screen != "focus") focusBack = if(prepared) "root" else screen; sessionId = null; screen = "focus" }
+                }
                 CommandResult.Ignored -> Unit
                 is CommandResult.Failed -> Unit
             }
         }
+    }
+    fun start(task: TaskRecord, isBreak: Boolean = false) {
+        val minutes = state.preferences.firstOrNull { it.taskId == task.id }?.focusMinutes ?: DEFAULT_FOCUS_MINUTES
+        launch(if(isBreak) SessionCommand.StartBreak(task.id) else SessionCommand.Start(task.id,minutes), task.id)
     }
     val incoming = activity?.launchIntent
     LaunchedEffect(incoming, state.loading) {
@@ -186,7 +194,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                             DayUsage(visibleUsage,{calendarDevice=it},days::refresh)
                         }
                     }
-                    "prepare" -> if(selected != null) PrepareFocus(selected,state,::back) { first, expected, milestone -> start(selected, milestoneId = milestone, firstStep = first, expectedResult = expected) }
+                    "prepare" -> if(selected != null) PrepareFocus(selected,state,::back) { command -> launch(command, selected.id) }
                     "work", "workEditor" -> {
                         val session = state.sessions.firstOrNull { it.id == sessionId }
                         if(session != null) {

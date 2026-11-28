@@ -19,8 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.toghrul.ember.data.SessionCommand
+import dev.toghrul.ember.data.CheckInValues
 import dev.toghrul.ember.domain.*
 import dev.toghrul.ember.reminders.formatTimer
+
+/** Countdowns show time left; stopwatches and ended sessions show recorded time. */
+private fun shownMillis(session: SessionRecord, now: ClockReading) =
+    if(session.timingMode == TimingMode.COUNTDOWN && session.activeSlot != null) remainingMillis(session, now) else elapsedMillis(session, now)
 
 @Composable
 fun FocusStrip(session: SessionRecord, task: TaskRecord, now: ClockReading, open: () -> Unit, toggle: () -> Unit) {
@@ -28,7 +33,7 @@ fun FocusStrip(session: SessionRecord, task: TaskRecord, now: ClockReading, open
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(task.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                Text(if(session.status == SessionStatus.FINISHED) "Finished · Tap to review" else "${if(session.kind == SessionKind.BREAK) "Break" else "Focus"} · ${formatTimer(remainingMillis(session, now))}", color = EmberColors.accent(task.accent), fontFamily = FontFamily.Monospace)
+                Text(if(session.status == SessionStatus.FINISHED) "Finished · Tap to review" else "${if(session.kind == SessionKind.BREAK) "Break" else "Focus"} · ${formatTimer(shownMillis(session, now))}", color = EmberColors.accent(task.accent), fontFamily = FontFamily.Monospace)
             }
             if(session.activeSlot != null) TextButton(onClick = toggle) { Text(if(session.status == SessionStatus.PAUSED) "Resume" else "Pause") }
             else TextButton(onClick = open) { Text("Review") }
@@ -57,6 +62,9 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
     val dirty = editable && (title != session.title || note != session.note)
     val finished = session.status == SessionStatus.FINISHED
     val accent = EmberColors.accent(task.accent)
+    val stopwatch = session.timingMode == TimingMode.OPEN_STOPWATCH
+    var showCheckIn by rememberSaveable(session.id) { mutableStateOf(false) }
+    var checkIn by remember(session.id, session.generation) { mutableStateOf(CheckInValues.of(session)) }
     LaunchedEffect(errorMessage) { if(errorMessage != null) saving = false }
     fun guard(action: () -> Unit) { if(dirty) pending = action else action() }
     fun save(after: () -> Unit = {}) {
@@ -77,7 +85,7 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
             Text(task.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
             Text(when(session.status) {
                 SessionStatus.RUNNING -> if(session.kind == SessionKind.BREAK) "Rest now. Start again when you're ready." else "One task. Room to think."
-                SessionStatus.PAUSED -> "Paused. Your remaining time is saved."
+                SessionStatus.PAUSED -> "Paused. Your time is saved."
                 SessionStatus.FINISHED -> "Session saved. You choose what comes next."
                 else -> "Your work and saved notes stay in history."
             }, color = EmberColors.Muted, modifier = Modifier.padding(top = 8.dp))
@@ -90,10 +98,21 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
             }
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if(LocalDensity.current.fontScale < 1.5f) Flame(Modifier.size(56.dp))
-                Text(formatTimer(remainingMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
-                    fontSize = if(LocalDensity.current.fontScale > 1.3f) 42.sp else 64.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 12.dp))
-                Text(if(session.status == SessionStatus.FINISHED) "Finished" else session.status.name.lowercase().replaceFirstChar { it.uppercase() }, color = EmberColors.Muted)
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().widthIn(max = 280.dp), contentAlignment = Alignment.Center) {
+                    // The ring shows real countdown progress only; a stopwatch has no target to fill toward.
+                    if(!stopwatch && session.activeSlot != null && session.durationMs > 0 && LocalDensity.current.fontScale <= 1.3f) {
+                        CircularProgressIndicator(progress = { elapsedMillis(session, now).toFloat() / session.durationMs }, modifier = Modifier.size(260.dp),
+                            color = accent, trackColor = EmberColors.Raised, strokeWidth = 8.dp)
+                    }
+                    Text(formatTimer(shownMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                        fontSize = if(LocalDensity.current.fontScale > 1.3f) 42.sp else 56.sp, fontWeight = FontWeight.Medium)
+                }
+                Text(when {
+                    session.activeSlot == null -> "${enumLabel(session.status)} · recorded time"
+                    stopwatch -> "${enumLabel(session.status)} · elapsed"
+                    else -> "${enumLabel(session.status)} · remaining"
+                }, color = EmberColors.Muted, modifier = Modifier.padding(top = 8.dp))
             }
             if(session.activeSlot != null) {
                 FocusActionButton(
@@ -103,6 +122,12 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                     motionEnabled = motionEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if(session.kind == SessionKind.FOCUS) {
+                    if(session.status == SessionStatus.RUNNING) OutlinedButton(onClick = { command(SessionCommand.Pause(session.id,session.generation,interrupted = true)) {} },
+                        enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Pause as interruption") }
+                    Button(onClick = { guard { command(SessionCommand.Finish(session.id,session.generation)) {} } },
+                        enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Finish session") }
+                }
                 TextButton(onClick = { guard { confirmCancel = true } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Cancel session") }
             }
             if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
@@ -110,6 +135,13 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                     command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) captureWork() }
                 } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Stop and save work") }
                 else Button(onClick = { guard(captureWork) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save work / return point") }
+            }
+            if(editable && !task.archived) {
+                TextButton(onClick = { showCheckIn = !showCheckIn }, modifier = Modifier.fillMaxWidth()) { Text(if(showCheckIn) "Hide check-in" else "Check-in (optional)") }
+                if(showCheckIn) CheckInEditor(checkIn, { next -> checkIn = next; command(SessionCommand.CheckIn(session.id, next)) {} }, enabled = !saving)
+            } else if(session.kind == SessionKind.FOCUS && session.activeSlot == null) {
+                SectionTitle("Check-in")
+                Text(checkInSummary(session), color = EmberColors.Muted)
             }
             if (session.kind == SessionKind.FOCUS && !session.reviewed && (session.activeSlot != null || finished)) nextStepControls?.invoke()
             if(editable) {

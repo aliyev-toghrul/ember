@@ -47,3 +47,11 @@
 - **E2E:** `bash e2e/run_e2e.sh --tier all` — verdict FAIL (expected before S3–S7). Gradle 31 pass / 93 fail / 0 skip; Python contracts 26 pass / 3 fail (future `docs/integration`, `docs/analytics`, Google Tasks source); suite invariants PASS.
 - **E2E test defect found, not fixed:** see KNOWN_ISSUES §4.
 - **Gate:** S2 / M1.C **PASS**.
+
+## 2026-11-28 (23:05–23:46 +04:00) — S3 and preview 1.1.0-alpha1 (Claude Code)
+- **S3:** countdown / stopwatch / manual log, `session_intervals` recording (break vs interruption), early finish, 1–1440 min, optional check-in (`NULL` when skipped), countdown expiry ends at deadline.
+- **Tests:** `testDebugUnitTest` — 203 tests, 0 failures (10 new in `FlexibleSessionTest`). `lintDebug` — 0 errors, 13 warnings.
+- **Build:** the combined test+lint+assemblePreview run failed at `kspPreviewKotlin` after JVM Metaspace exhaustion (`-XX:MaxMetaspaceSize=384m`); `assemblePreview` alone in a fresh JVM succeeded.
+- **APK:** `dist/Ember-1.1.0-alpha1-preview.apk` (`dev.toghrul.ember.next`, versionCode 7), `apksigner verify` OK, SHA-256 `ca023b72db5c9b4d8e268ec997e7fcce137108fca9859f97d81393cf5d6a1e0b`.
+- **E2E (S3 tree, before the manual-log work-record fix):** Gradle 36 pass / 88 fail; Python 26 / 3. All F5 session tests pass. `PAIR-02`, `T1-F2-04`, `SCEN-05` fail on the §4 test defect.
+- **Not verified:** no emulator or device run; new session screens have no dedicated UI test.

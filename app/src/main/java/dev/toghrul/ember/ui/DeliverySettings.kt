@@ -81,7 +81,7 @@ fun TaskFocusSettings(task: TaskRecord, preferences: TaskPreferencesRecord, erro
     LaunchedEffect(errorMessage) { if(errorMessage != null) saving = false }
     OutlinedButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Focus & reminders · ${preferences.focusMinutes} min") }
     if(expanded) Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        OutlinedTextField(minutes, { if(it.length <= 3 && it.all(Char::isDigit)) minutes = it }, label = { Text("Focus duration (minutes)") },
+        OutlinedTextField(minutes, { if(it.length <= 4 && it.all(Char::isDigit)) minutes = it }, label = { Text("Focus duration (minutes)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !saving)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Daily reminder (optional)", Modifier.weight(1f)); Switch(enabled, { enabled = it }, enabled = !saving)
@@ -94,7 +94,7 @@ fun TaskFocusSettings(task: TaskRecord, preferences: TaskPreferencesRecord, erro
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Button(enabled = !saving, onClick = {
             try {
-                val duration = minutes.toIntOrNull() ?: throw IllegalArgumentException("Enter a duration from 1 to 180 minutes.")
+                val duration = minutes.toIntOrNull() ?: throw IllegalArgumentException("Enter a duration in minutes.")
                 validateFocusMinutes(duration)
                 val minute = if(enabled) {
                     require(Regex("[0-9]{2}:[0-9]{2}").matches(time)) { "Use HH:mm, for example 20:00." }

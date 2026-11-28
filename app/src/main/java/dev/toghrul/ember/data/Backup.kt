@@ -194,7 +194,7 @@ object BackupCodec {
         s.preferences.forEach {
             require(it.taskId in taskIds) { "Preferences refer to a missing task." }
             if (s.version < 5) {
-                validateFocusMinutes(it.focusMinutes)
+                require(it.focusMinutes in 1..180) { "Choose a duration from 1 to 180 minutes." }
             } else {
                 require(it.focusMinutes >= 1) { "Focus duration must be at least 1 minute." }
             }
