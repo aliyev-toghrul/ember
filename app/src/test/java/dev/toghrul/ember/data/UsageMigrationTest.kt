@@ -51,15 +51,18 @@ class UsageMigrationTest {
             "recallPrompts" to "recall_prompts","recallAttempts" to "recall_attempts")
         SQLiteDatabase.openOrCreateDatabase(path,null).use { old ->
             old.execSQL("PRAGMA foreign_keys=ON")
+            val tableColumns = mutableMapOf<String, Set<String>>()
             schema["entities"]!!.jsonArray.forEach { element ->
                 val entity = element.jsonObject
                 val table = entity["tableName"]!!.jsonPrimitive.content
+                tableColumns[table] = entity["fields"]!!.jsonArray.map { it.jsonObject["columnName"]!!.jsonPrimitive.content }.toSet()
                 old.execSQL(entity["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}",table))
                 entity["indices"]?.jsonArray?.forEach { index -> old.execSQL(index.jsonObject["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}",table)) }
             }
             schema["setupQueries"]!!.jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
             for ((field,table) in tables) for (element in payload[field]!!.jsonArray) {
-                val row = element.jsonObject
+                val allowedCols = tableColumns[table]!!
+                val row = element.jsonObject.filterKeys { it in allowedCols }
                 val values: Array<Any?> = row.values.map { item ->
                     if (item is JsonNull) null else item.jsonPrimitive.let { value ->
                         when {
@@ -75,17 +78,27 @@ class UsageMigrationTest {
             }
             old.version = 4
         }
-        var db = Room.databaseBuilder(context,EmberDatabase::class.java,name).addMigrations(MIGRATION_4_5).build()
+        var db = Room.databaseBuilder(context,EmberDatabase::class.java,name).addMigrations(MIGRATION_4_5, MIGRATION_5_6).build()
+        val expected = before.copy(
+            version = CURRENT_BACKUP_VERSION,
+            sessions = before.sessions.map {
+                when (it.id) {
+                    "saved" -> it.copy(activeDurationMs = 2_400_000L)
+                    "reference" -> it.copy(activeDurationMs = 3_000_000L)
+                    else -> it
+                }
+            },
+        )
         try {
-            assertEquals(before,db.dao().snapshot())
+            assertEquals(expected, db.dao().snapshot())
             assertTrue(db.usageDao().sources().isEmpty())
             assertEquals(0,db.usageDao().windowCount("phone"))
             assertEquals("active-generation",db.dao().sessions().single { it.activeSlot==1 }.generation)
             assertTrue(db.dao().preferences().single().reminderEnabled)
             db.close()
             db = Room.databaseBuilder(context,EmberDatabase::class.java,name).build()
-            assertEquals(before,db.dao().snapshot())
-            assertEquals(4,BackupCodec.decode(BackupCodec.encode(db.dao().snapshot())).version)
+            assertEquals(expected, db.dao().snapshot())
+            assertEquals(CURRENT_BACKUP_VERSION, BackupCodec.decode(BackupCodec.encode(db.dao().snapshot())).version)
             assertTrue(db.usageDao().sources().isEmpty())
         } finally { db.close();context.deleteDatabase(name) }
     }

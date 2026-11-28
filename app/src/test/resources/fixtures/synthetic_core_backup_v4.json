@@ -1,0 +1,79 @@
+{
+    "version": 4,
+    "categories": [],
+    "tasks": [
+        {
+            "id": "12c95f4f-b7c3-4480-8425-e68bb27208c1",
+            "name": "Native verification",
+            "description": "",
+            "categoryId": null,
+            "createdAt": 1794735946988,
+            "icon": 0,
+            "accent": 0,
+            "archived": false
+        }
+    ],
+    "completions": [
+        {
+            "taskId": "12c95f4f-b7c3-4480-8425-e68bb27208c1",
+            "date": "2026-11-15",
+            "zone": "Asia/Baku",
+            "note": ""
+        }
+    ],
+    "sessions": [
+        {
+            "id": "979a717e-7bb5-44a3-9f6b-66f5dda4c60b",
+            "taskId": "12c95f4f-b7c3-4480-8425-e68bb27208c1",
+            "status": "RUNNING",
+            "kind": "FOCUS",
+            "durationMs": 3000000,
+            "remainingMs": 2029736,
+            "startedAtMs": 1794736211325,
+            "segmentElapsedMs": null,
+            "bootCount": -1,
+            "deadlineWallMs": null,
+            "endedAtMs": null,
+            "title": "Physical check",
+            "note": "Durable native note",
+            "generation": "5588255c-97bc-4437-b496-18c31f4b0652",
+            "activeSlot": 1,
+            "reviewed": false,
+            "alertClaimed": false
+        }
+    ],
+    "preferences": [
+        {
+            "taskId": "12c95f4f-b7c3-4480-8425-e68bb27208c1",
+            "focusMinutes": 50,
+            "reminderMinuteOfDay": null,
+            "reminderEnabled": false,
+            "revision": "025fe791-4d21-4346-8085-53534c9143d1",
+            "nextReminderAtMs": null,
+            "followUpAtMs": null,
+            "deliveryDate": null,
+            "deliveredCount": 0,
+            "suppressedDate": "2026-11-15"
+        }
+    ],
+    "nextSteps": [],
+    "outcomes": [],
+    "milestones": [],
+    "workRecords": [
+        {
+            "sessionId": "979a717e-7bb5-44a3-9f6b-66f5dda4c60b",
+            "milestoneId": null,
+            "firstStep": "",
+            "expectedResult": "",
+            "blocker": "",
+            "independentWork": "",
+            "assistance": "NOT_RECORDED",
+            "artifactUrl": "",
+            "sourceSessionId": null,
+            "savedAtMs": null,
+            "revision": "initial"
+        }
+    ],
+    "recallPrompts": [],
+    "recallAttempts": []
+}

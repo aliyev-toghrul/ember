@@ -11,9 +11,26 @@ data class CategoryRecord(
 )
 
 @Serializable
-@Entity(tableName = "tasks", indices = [Index("categoryId")], foreignKeys = [
-    ForeignKey(entity = CategoryRecord::class, parentColumns = ["id"], childColumns = ["categoryId"]),
-])
+enum class TaskSourceProvider { LOCAL, GOOGLE_TASKS }
+
+enum class TaskPriority(val value: Int) {
+    LOW(1), MEDIUM(2), HIGH(3), URGENT(4);
+    companion object {
+        fun fromValue(value: Int): TaskPriority = entries.firstOrNull { it.value == value } ?: MEDIUM
+    }
+}
+
+@Serializable
+@Entity(
+    tableName = "tasks",
+    indices = [
+        Index("categoryId"),
+        Index(value = ["sourceProvider", "externalTaskId"], unique = true),
+    ],
+    foreignKeys = [
+        ForeignKey(entity = CategoryRecord::class, parentColumns = ["id"], childColumns = ["categoryId"]),
+    ],
+)
 data class TaskRecord(
     @PrimaryKey val id: String,
     val name: String,
@@ -23,6 +40,16 @@ data class TaskRecord(
     val icon: Int = 0,
     val accent: Int = 0,
     val archived: Boolean = false,
+    @ColumnInfo(defaultValue = "2") val priority: Int = TaskPriority.MEDIUM.value,
+    val dueDate: String? = null,
+    @ColumnInfo(defaultValue = "LOCAL") val sourceProvider: TaskSourceProvider = TaskSourceProvider.LOCAL,
+    val externalTaskId: String? = null,
+    val externalListId: String? = null,
+    val externalEtag: String? = null,
+    val externalUpdatedAtMs: Long? = null,
+    @ColumnInfo(defaultValue = "0") val externalDeleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val externalHidden: Boolean = false,
+    val lastSyncedAtMs: Long? = null,
 )
 
 @Serializable

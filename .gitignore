@@ -13,6 +13,7 @@ dist/
 *.apk
 *.aab
 *.db
+!app/src/test/resources/fixtures/*.db
 *.db-*
 *.sqlite*
 *.pem

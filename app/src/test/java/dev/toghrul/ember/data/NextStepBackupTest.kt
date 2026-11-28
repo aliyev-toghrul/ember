@@ -10,7 +10,7 @@ class NextStepBackupTest {
     private val step = NextStepRecord("one", "a", "Derive the gradient", 1000)
     @Test fun newBackupsDeclareNextStepHistoryInAVersionedEnvelope() {
         val document = Json.parseToJsonElement(BackupCodec.encode(Snapshot())).jsonObject
-        assertEquals("New data must not be exported as an older backup version", 4, document["version"]!!.jsonPrimitive.int)
+        assertEquals("New data must not be exported as an older backup version", 5, document["version"]!!.jsonPrimitive.int)
         assertEquals(JsonArray(emptyList()), document["nextSteps"])
     }
     @Test fun roundTripRetainsCurrentPreviousAndDoneStepsAcrossTasks() {

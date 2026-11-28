@@ -12,7 +12,7 @@ class BackupTest {
     @Test fun backupRoundTripPreservesAllRecords() {
         assertEquals(valid, BackupCodec.decode(BackupCodec.encode(valid)))
     }
-    @Test fun unknownVersionIsRejected() { rejected(valid.copy(version = 5)) }
+    @Test fun unknownVersionIsRejected() { rejected(valid.copy(version = 6)) }
     @Test fun duplicateTasksAreRejected() { rejected(valid.copy(tasks = valid.tasks + valid.tasks)) }
     @Test fun duplicateCategoryNamesAreRejected() {
         rejected(valid.copy(categories = valid.categories + CategoryRecord("d", "learning")))

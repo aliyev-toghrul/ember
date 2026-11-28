@@ -175,13 +175,44 @@ class EmberStore internal constructor(val db: EmberDatabase, val clock: () -> Cl
     suspend fun restore(snapshot: Snapshot) {
         BackupCodec.validate(snapshot)
         mutate {
-            val normalized = snapshot.copy(version = 4, sessions = snapshot.sessions.map {
-                val active = it.activeSlot != null
-                it.copy(status = if (active) SessionStatus.INTERRUPTED else it.status, activeSlot = null,
-                    endedAtMs = if (active) clock().wallMs else it.endedAtMs, segmentElapsedMs = null, deadlineWallMs = null,
-                    generation = UUID.randomUUID().toString(), alertClaimed = true, reviewed = true)
-            }, preferences = snapshot.preferences.map { it.copy(reminderEnabled = false, nextReminderAtMs = null, followUpAtMs = null,
-                revision = UUID.randomUUID().toString(), deliveryDate = null, deliveredCount = 0, suppressedDate = null) })
+            val nowWallMs = clock().wallMs
+            val normalized = snapshot.copy(
+                version = CURRENT_BACKUP_VERSION,
+                sessions = snapshot.sessions.map {
+                    val active = it.activeSlot != null
+                    val normalizedActiveMs = if (snapshot.version < CURRENT_BACKUP_VERSION && it.activeDurationMs == null) {
+                        if (active || it.status == SessionStatus.FINISHED || it.status == SessionStatus.CANCELLED || it.status == SessionStatus.INTERRUPTED) {
+                            (it.durationMs - it.remainingMs).coerceAtLeast(0L)
+                        } else {
+                            null
+                        }
+                    } else {
+                        it.activeDurationMs
+                    }
+                    it.copy(
+                        status = if (active) SessionStatus.INTERRUPTED else it.status,
+                        activeSlot = null,
+                        endedAtMs = if (active) nowWallMs else it.endedAtMs,
+                        segmentElapsedMs = null,
+                        deadlineWallMs = null,
+                        generation = UUID.randomUUID().toString(),
+                        alertClaimed = true,
+                        reviewed = true,
+                        activeDurationMs = normalizedActiveMs,
+                    )
+                },
+                preferences = snapshot.preferences.map {
+                    it.copy(
+                        reminderEnabled = false,
+                        nextReminderAtMs = null,
+                        followUpAtMs = null,
+                        revision = UUID.randomUUID().toString(),
+                        deliveryDate = null,
+                        deliveredCount = 0,
+                        suppressedDate = null,
+                    )
+                },
+            )
             dao.restore(normalized)
         }
     }
@@ -189,7 +220,7 @@ class EmberStore internal constructor(val db: EmberDatabase, val clock: () -> Cl
         @Volatile private var instance: EmberStore? = null
         fun get(context: Context): EmberStore = instance ?: synchronized(this) {
             instance ?: EmberStore(Room.databaseBuilder(context.applicationContext, EmberDatabase::class.java, "ember.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()) { androidClock(context.applicationContext) }.also { store -> store.changed = { EmberRuntime.reconcileLocked(context.applicationContext, store, ReconcileReason.MUTATION) }; instance = store }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()) { androidClock(context.applicationContext) }.also { store -> store.changed = { EmberRuntime.reconcileLocked(context.applicationContext, store, ReconcileReason.MUTATION) }; instance = store }
         }
     }
 }

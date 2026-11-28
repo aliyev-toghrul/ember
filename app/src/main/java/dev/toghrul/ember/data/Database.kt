@@ -86,8 +86,85 @@ abstract class EmberDao {
     @Upsert abstract suspend fun saveRecallAttempt(record: RecallAttemptRecord)
     @Query("DELETE FROM recall_attempts") protected abstract suspend fun clearRecallAttempts()
 
+    @Query("SELECT * FROM tasks WHERE sourceProvider = :provider AND externalTaskId = :externalTaskId LIMIT 1")
+    abstract suspend fun taskByExternalId(provider: TaskSourceProvider, externalTaskId: String): TaskRecord?
+
+    @Query("SELECT * FROM session_intervals WHERE sessionId = :sessionId ORDER BY startedAtMs, id")
+    abstract fun observeSessionIntervals(sessionId: String): Flow<List<SessionIntervalRecord>>
+    @Query("SELECT * FROM session_intervals WHERE sessionId = :sessionId ORDER BY startedAtMs, id")
+    abstract suspend fun sessionIntervals(sessionId: String): List<SessionIntervalRecord>
+    @Query("SELECT * FROM session_intervals ORDER BY startedAtMs, id")
+    abstract suspend fun allSessionIntervals(): List<SessionIntervalRecord>
+    @Upsert abstract suspend fun saveSessionInterval(interval: SessionIntervalRecord)
+    @Query("DELETE FROM session_intervals") protected abstract suspend fun clearSessionIntervals()
+
+    @Query("SELECT * FROM available_time_entries ORDER BY date DESC, createdAtMs DESC, id")
+    abstract fun observeAvailableTimeEntries(): Flow<List<AvailableTimeEntryRecord>>
+    @Query("SELECT * FROM available_time_entries ORDER BY date DESC, createdAtMs DESC, id")
+    abstract suspend fun availableTimeEntries(): List<AvailableTimeEntryRecord>
+    @Query("SELECT * FROM available_time_entries WHERE date = :date ORDER BY createdAtMs, id")
+    abstract suspend fun availableTimeEntriesForDate(date: String): List<AvailableTimeEntryRecord>
+    @Upsert abstract suspend fun saveAvailableTimeEntry(entry: AvailableTimeEntryRecord)
+    @Query("DELETE FROM available_time_entries WHERE id = :id")
+    abstract suspend fun deleteAvailableTimeEntry(id: String)
+    @Query("DELETE FROM available_time_entries") protected abstract suspend fun clearAvailableTimeEntries()
+
+    @Query("SELECT * FROM google_task_lists ORDER BY title COLLATE NOCASE, externalListId")
+    abstract fun observeGoogleTaskLists(): Flow<List<GoogleTaskListRecord>>
+    @Query("SELECT * FROM google_task_lists ORDER BY title COLLATE NOCASE, externalListId")
+    abstract suspend fun googleTaskLists(): List<GoogleTaskListRecord>
+    @Upsert abstract suspend fun saveGoogleTaskList(list: GoogleTaskListRecord)
+    @Upsert abstract suspend fun saveGoogleTaskLists(lists: List<GoogleTaskListRecord>)
+    @Query("DELETE FROM google_task_lists") protected abstract suspend fun clearGoogleTaskLists()
+
+    @Query("SELECT * FROM sync_state WHERE provider = :provider LIMIT 1")
+    abstract fun observeSyncState(provider: String): Flow<SyncStateRecord?>
+    @Query("SELECT * FROM sync_state ORDER BY provider")
+    abstract suspend fun syncStates(): List<SyncStateRecord>
+    @Query("SELECT * FROM sync_state WHERE provider = :provider LIMIT 1")
+    abstract suspend fun syncState(provider: String): SyncStateRecord?
+    @Upsert abstract suspend fun saveSyncState(state: SyncStateRecord)
+    @Query("DELETE FROM sync_state") protected abstract suspend fun clearSyncStates()
+
+    @Query("SELECT * FROM experiment_config ORDER BY createdAtMs, id")
+    abstract fun observeExperimentConfig(): Flow<List<ExperimentConfigRecord>>
+    @Query("SELECT * FROM experiment_config ORDER BY createdAtMs, id")
+    abstract suspend fun experimentConfigs(): List<ExperimentConfigRecord>
+    @Upsert abstract suspend fun saveExperimentConfig(config: ExperimentConfigRecord)
+    @Query("DELETE FROM experiment_config") protected abstract suspend fun clearExperimentConfigs()
+
+    @Query("SELECT * FROM daily_checkins ORDER BY date DESC")
+    abstract fun observeDailyCheckins(): Flow<List<DailyCheckinRecord>>
+    @Query("SELECT * FROM daily_checkins ORDER BY date DESC")
+    abstract suspend fun dailyCheckins(): List<DailyCheckinRecord>
+    @Query("SELECT * FROM daily_checkins WHERE date = :date LIMIT 1")
+    abstract suspend fun dailyCheckin(date: String): DailyCheckinRecord?
+    @Upsert abstract suspend fun saveDailyCheckin(checkin: DailyCheckinRecord)
+    @Query("DELETE FROM daily_checkins WHERE date = :date")
+    abstract suspend fun deleteDailyCheckin(date: String)
+    @Query("DELETE FROM daily_checkins") protected abstract suspend fun clearDailyCheckins()
+
     @Transaction
-    open suspend fun snapshot(): Snapshot = Snapshot(categories = categories(), tasks = tasks(), completions = completions(), sessions = sessions(), preferences = preferences(), nextSteps = nextSteps(), outcomes = outcomes(), milestones = milestones(), workRecords = workRecords(), recallPrompts = recallPrompts(), recallAttempts = recallAttempts())
+    open suspend fun snapshot(): Snapshot = Snapshot(
+        version = CURRENT_BACKUP_VERSION,
+        categories = categories(),
+        tasks = tasks(),
+        completions = completions(),
+        sessions = sessions(),
+        preferences = preferences(),
+        nextSteps = nextSteps(),
+        outcomes = outcomes(),
+        milestones = milestones(),
+        workRecords = workRecords(),
+        recallPrompts = recallPrompts(),
+        recallAttempts = recallAttempts(),
+        sessionIntervals = allSessionIntervals(),
+        availableTimeEntries = availableTimeEntries(),
+        googleTaskLists = googleTaskLists(),
+        syncStates = syncStates(),
+        experimentConfigs = experimentConfigs(),
+        dailyCheckins = dailyCheckins(),
+    )
 
     @Query("UPDATE usage_sources SET generation=generation+1, revision=revision+1, frontierJson=NULL")
     protected abstract suspend fun invalidateUsageCollectors()
@@ -96,12 +173,14 @@ abstract class EmberDao {
     open suspend fun restore(snapshot: Snapshot) {
         BackupCodec.validate(snapshot)
         invalidateUsageCollectors()
+        clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
         clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
-        clearNextSteps(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
+        clearNextSteps(); clearSessionIntervals(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
         snapshot.categories.forEach { saveCategory(it) }
         snapshot.tasks.forEach { saveTask(it) }
         snapshot.completions.forEach { complete(it) }
         snapshot.sessions.forEach { saveSession(it) }
+        snapshot.sessionIntervals.forEach { saveSessionInterval(it) }
         snapshot.preferences.forEach { savePreferences(it) }
         snapshot.nextSteps.forEach { saveNextStep(it) }
         snapshot.outcomes.forEach { saveOutcome(it) }
@@ -109,10 +188,54 @@ abstract class EmberDao {
         snapshot.workRecords.forEach { saveWork(it) }
         snapshot.recallPrompts.forEach { saveRecallPrompt(it) }
         snapshot.recallAttempts.forEach { saveRecallAttempt(it) }
+        snapshot.availableTimeEntries.forEach { saveAvailableTimeEntry(it) }
+        snapshot.googleTaskLists.forEach { saveGoogleTaskList(it) }
+        snapshot.syncStates.forEach { saveSyncState(it) }
+        snapshot.experimentConfigs.forEach { saveExperimentConfig(it) }
+        snapshot.dailyCheckins.forEach { saveDailyCheckin(it) }
     }
 }
 
-@Database(entities = [CategoryRecord::class, TaskRecord::class, CompletionRecord::class, SessionRecord::class, TaskPreferencesRecord::class, NextStepRecord::class, OutcomeRecord::class, MilestoneRecord::class, WorkRecord::class, RecallPromptRecord::class, RecallAttemptRecord::class, UsageSourceRecord::class, UsageWindowRecord::class, UsageIntervalRecord::class], version = 5, exportSchema = true)
+class EmberTypeConverters {
+    @TypeConverter
+    fun fromTimingMode(value: TimingMode): String = value.name
+
+    @TypeConverter
+    fun toTimingMode(value: String): TimingMode = when (value) {
+        "FLEXIBLE", "COUNTDOWN" -> TimingMode.COUNTDOWN
+        "OPEN_STOPWATCH" -> TimingMode.OPEN_STOPWATCH
+        "MANUAL_LOG" -> TimingMode.MANUAL_LOG
+        else -> throw IllegalArgumentException("Unknown TimingMode: $value")
+    }
+}
+
+@Database(
+    entities = [
+        CategoryRecord::class,
+        TaskRecord::class,
+        CompletionRecord::class,
+        SessionRecord::class,
+        TaskPreferencesRecord::class,
+        NextStepRecord::class,
+        OutcomeRecord::class,
+        MilestoneRecord::class,
+        WorkRecord::class,
+        RecallPromptRecord::class,
+        RecallAttemptRecord::class,
+        UsageSourceRecord::class,
+        UsageWindowRecord::class,
+        UsageIntervalRecord::class,
+        SessionIntervalRecord::class,
+        AvailableTimeEntryRecord::class,
+        GoogleTaskListRecord::class,
+        SyncStateRecord::class,
+        ExperimentConfigRecord::class,
+        DailyCheckinRecord::class,
+    ],
+    version = 6,
+    exportSchema = true,
+)
+@TypeConverters(EmberTypeConverters::class)
 abstract class EmberDatabase : RoomDatabase() { abstract fun dao(): EmberDao; abstract fun usageDao(): UsageDao }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -171,5 +294,124 @@ val MIGRATION_4_5 = object : Migration(4,5) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS usage_intervals (deviceId TEXT NOT NULL, collectionEpochId TEXT NOT NULL, windowStartMs INTEGER NOT NULL, episodeId TEXT NOT NULL, startMs INTEGER NOT NULL, endMs INTEGER NOT NULL, packageName TEXT NOT NULL, provisional INTEGER NOT NULL, PRIMARY KEY(deviceId,collectionEpochId,windowStartMs,episodeId,startMs,endMs), FOREIGN KEY(deviceId,collectionEpochId,windowStartMs) REFERENCES usage_windows(deviceId,collectionEpochId,windowStartMs) ON UPDATE NO ACTION ON DELETE CASCADE)""")
         db.execSQL("CREATE INDEX index_usage_intervals_deviceId_collectionEpochId_windowStartMs ON usage_intervals(deviceId,collectionEpochId,windowStartMs)")
         db.execSQL("CREATE INDEX index_usage_intervals_deviceId_startMs ON usage_intervals(deviceId,startMs)")
+    }
+}
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 2")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN dueDate TEXT")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN sourceProvider TEXT NOT NULL DEFAULT 'LOCAL'")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalTaskId TEXT")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalListId TEXT")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalEtag TEXT")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalUpdatedAtMs INTEGER")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalDeleted INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN externalHidden INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN lastSyncedAtMs INTEGER")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_tasks_sourceProvider_externalTaskId ON tasks(sourceProvider, externalTaskId)")
+
+        db.execSQL("ALTER TABLE sessions ADD COLUMN timingMode TEXT NOT NULL DEFAULT 'COUNTDOWN'")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN activeDurationMs INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN breakDurationMs INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN interruptionCount INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN expectedDurationMs INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN difficultyRating INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN focusRating INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN startingEnergy INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN endingEnergy INTEGER")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN outcome TEXT")
+        db.execSQL("ALTER TABLE sessions ADD COLUMN hybridGoalTag TEXT")
+        db.execSQL(
+            """
+            UPDATE sessions
+            SET activeDurationMs = MAX(0, durationMs - remainingMs)
+            WHERE status IN ('FINISHED', 'CANCELLED', 'INTERRUPTED')
+            """.trimIndent(),
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS session_intervals (
+                id TEXT NOT NULL PRIMARY KEY,
+                sessionId TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                startedAtMs INTEGER NOT NULL,
+                endedAtMs INTEGER,
+                note TEXT,
+                FOREIGN KEY(sessionId) REFERENCES sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_session_intervals_sessionId_startedAtMs ON session_intervals(sessionId, startedAtMs)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS available_time_entries (
+                id TEXT NOT NULL PRIMARY KEY,
+                date TEXT NOT NULL,
+                windowStartMs INTEGER,
+                windowEndMs INTEGER,
+                availableMinutes INTEGER NOT NULL,
+                note TEXT,
+                createdAtMs INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_available_time_entries_date ON available_time_entries(date)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS google_task_lists (
+                externalListId TEXT NOT NULL PRIMARY KEY,
+                title TEXT NOT NULL,
+                etag TEXT,
+                updatedAtMs INTEGER,
+                lastSyncedAtMs INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS sync_state (
+                provider TEXT NOT NULL PRIMARY KEY,
+                cursorUpdatedMin TEXT,
+                lastSyncAtMs INTEGER,
+                lastStatus TEXT NOT NULL,
+                lastError TEXT
+            )
+            """.trimIndent(),
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS experiment_config (
+                id TEXT NOT NULL PRIMARY KEY,
+                startDate TEXT NOT NULL,
+                primaryDays INTEGER NOT NULL DEFAULT 30,
+                plannedEndDate TEXT NOT NULL,
+                extensionCount INTEGER NOT NULL DEFAULT 0,
+                extensionReason TEXT,
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                stopReason TEXT,
+                hardwareMode TEXT NOT NULL DEFAULT 'STANDARD',
+                createdAtMs INTEGER NOT NULL,
+                updatedAtMs INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS daily_checkins (
+                date TEXT NOT NULL PRIMARY KEY,
+                status TEXT NOT NULL,
+                note TEXT,
+                recordedAtMs INTEGER NOT NULL,
+                updatedAtMs INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
     }
 }
