@@ -146,13 +146,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     ) = action(onSaved) {
         validateTaskFields(name, description, icon, accent)
         require(priority in TaskPriority.LOW.value..TaskPriority.URGENT.value) { "Choose a valid task priority." }
-        val cleanDue = dueDate?.trim()?.takeIf { it.isNotEmpty() }
-        if (cleanDue != null) {
-            val parsed = try { LocalDate.parse(cleanDue) } catch (_: Exception) {
-                throw IllegalArgumentException("Enter due date as YYYY-MM-DD (e.g. 2026-12-15).")
-            }
-            require(parsed.toString() == cleanDue) { "Enter due date as YYYY-MM-DD." }
-        }
+        val cleanDue = validateDueDate(dueDate)
         require(categoryId == null || dao.categories().any { it.id == categoryId }) { "Choose an existing category." }
         val task = (existing ?: TaskRecord(UUID.randomUUID().toString(), name.trim())).copy(
             name = name.trim(),
@@ -236,7 +230,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveAvailableTime(minutes: Int, date: LocalDate = LocalDate.now(), note: String? = null, onSaved: () -> Unit = {}) = action(onSaved) {
-        require(minutes in 1..MAX_SESSION_MINUTES) { "Available time must be between 1 and $MAX_SESSION_MINUTES minutes." }
+        validateAvailableMinutes(minutes)
         val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
         require(cleanNote == null || cleanNote.length <= 1000) { "Keep note within 1,000 characters." }
         val nowMs = store.clock().wallMs

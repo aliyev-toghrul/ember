@@ -3,6 +3,19 @@ package dev.toghrul.ember.domain
 fun validateFocusMinutes(minutes: Int) {
     require(minutes in 1..MAX_SESSION_MINUTES) { "Choose a duration from 1 to $MAX_SESSION_MINUTES minutes." }
 }
+/** Due dates are ISO `yyyy-MM-dd` calendar dates; `null` means no due date. Returns the normalised value. */
+fun validateDueDate(raw: String?): String? {
+    val clean = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val parsed = try { java.time.LocalDate.parse(clean) } catch (_: java.time.DateTimeException) {
+        throw IllegalArgumentException("Enter the due date as YYYY-MM-DD, for example 2026-12-15.")
+    }
+    require(parsed.toString() == clean) { "Enter the due date as YYYY-MM-DD." }
+    return clean
+}
+fun validateAvailableMinutes(minutes: Int) {
+    require(minutes in 1..MAX_SESSION_MINUTES) { "Available time must be between 1 and $MAX_SESSION_MINUTES minutes." }
+}
+fun validateAvailableWindow(startMs: Long, endMs: Long) { require(endMs > startMs) { "The time window must end after it starts." } }
 fun validateRating(rating: Int) { require(rating in 1..5) { "Ratings run from 1 to 5." } }
 
 fun computeActiveDurationMs(startedAtMs: Long, endedAtMs: Long, breakMs: Long): Long =

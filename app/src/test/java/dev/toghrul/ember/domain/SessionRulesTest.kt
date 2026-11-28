@@ -26,4 +26,15 @@ class SessionRulesTest {
         }
     }
     @Test fun breakDurationIsTenMinutes() { assertEquals(600_000L, BREAK_DURATION_MS) }
+    @Test fun dueDatesAndAvailableTimeAreValidated() {
+        assertNull(validateDueDate(null)); assertNull(validateDueDate("  "))
+        assertEquals("2026-12-05", validateDueDate(" 2026-12-05 "))
+        for (bad in listOf("2026-02-30", "not-a-date", "2026-1-5")) {
+            try { validateDueDate(bad); fail("Accepted $bad") } catch (_: IllegalArgumentException) { }
+        }
+        validateAvailableMinutes(1); validateAvailableMinutes(1440)
+        for (bad in listOf(0, -30, 1441)) { try { validateAvailableMinutes(bad); fail("Accepted $bad") } catch (_: IllegalArgumentException) { } }
+        validateAvailableWindow(1000, 1001)
+        try { validateAvailableWindow(1000, 1000); fail("Empty window accepted") } catch (_: IllegalArgumentException) { }
+    }
 }
