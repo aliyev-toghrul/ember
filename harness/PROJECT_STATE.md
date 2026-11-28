@@ -1,6 +1,7 @@
 # Ember V1.1 Project State
 
-> **Last Updated:** 2026-11-28 (Sprint S2 / Milestone M1.C complete)  
+> **Last Updated:** 2026-11-28 23:05 +04:00  
+> **Execution Status:** ACTIVE — Claude Code owns execution; Gate A (S2) PASS; S3 in progress.  
 > **Active Repository:** `/home/jowker/Projects/ember-v1.1` (branch `v1.1/main`)  
 > **Canonical Baseline:** `/home/jowker/Projects/ember` @ `main` (`0a92fe9`, `v0.5.0`, `versionCode = 6`, Room `v5`)
 
@@ -10,15 +11,16 @@
 
 | Milestone | Sprint | Status | Git Checkpoints on `v1.1/main` |
 |---|---|---|---|
-| **M1.A** | S0 — Historical Archaeology & Baseline Clone | **DONE** | `4376a09` |
-| **M1.B** | S1 — Research Validation & Requirements Traceability | **DONE** | `30db084`, `f553d44`, `cd1c9c2` |
-| **M1.C** | S2 — Architecture, Room v6 Schema & Migrations, Backup v5, Harness | **DONE** | `v1.1/main` S2 checkpoint |
-| **E2E Track** | Parallel — Opaque-Box `e2e/` Suite (Tiers 1–4) | **IN_PROGRESS** (independent sibling `e2e/`) | Untracked sibling `e2e/` preserved |
-| **M2** | S3 — Flexible Session Engine & Hybrid Objective | **NEXT** | — |
-| **M3** | S4 — Task Management, Available Time & Google Tasks Sync | PLANNED | — |
-| **M4** | S5 — Android Phone-Usage Integration & Correlation | PLANNED | — |
-| **M5** | S6+S7 — 10-Dim Analytics, Recommender, Export & Deletion | PLANNED | — |
-| **M6** | S8 — E2E Pass, Tier 5 Hardening & RC Verification | PLANNED | — |
+| **M1.A** | S0 — Historical Archaeology & Baseline Clone | **DONE (Gate PASS 5/5)** | `4376a09` |
+| **M1.B** | S1 — Research Validation & Requirements Traceability | **DONE (Gate PASS 5/5)** | `30db084`, `f553d44`, `cd1c9c2` |
+| **M1.C** | S2 — Architecture, Room v6 Schema & Migrations, Backup v5, Harness | **DONE (Gate PASS)** | `f906a7a`, `8cbc47b` (`challenger_1`, `reviewer_1`, `reviewer_2b` APPROVE; `challenger_2b` PASS; `auditor_3` paused in Phase 4b) |
+| **E2E Track** | Parallel — Opaque-Box `e2e/` Suite (Tiers 1–4) | **RUN (57/152 before S3)** | Untracked sibling `e2e/` preserved (`43` fixtures, `152/152` invariants PASS) |
+| **M2** | S3 — Flexible Session Engine & Hybrid Objective | **IN PROGRESS** | — |
+| **M3** | S4 — Task Management, Available Time & Google Tasks Sync | QUEUED | — |
+| **M4** | S5 — Android Phone-Usage Integration & Correlation | QUEUED | — |
+| **M5** | S6+S7 — 10-Dim Analytics, Recommender, Export & Deletion | QUEUED | — |
+| **M6** | S8 — E2E Pass, Tier 5 Hardening & RC Verification | QUEUED | — |
+
 
 ## 2. Implemented S2 Artifacts
 - **Schema & Persistence:** `EmberDatabase` `version = 6` (`20` entities, `app/schemas/dev.toghrul.ember.data.EmberDatabase/6.json`, `identityHash = 565f7f91962de5ce781491d8935c1987`), `MIGRATION_1_2`..`MIGRATION_5_6`, `EmberTypeConverters` (`'FLEXIBLE' -> TimingMode.COUNTDOWN`).

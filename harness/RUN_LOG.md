@@ -32,3 +32,18 @@
 - **Originals Immutability Check:**
   - `sha256sum` verified unchanged: `before-0.5.0/data/databases/ember.db` = `bced615eedcd765516bc7a05ba796f9bda750fbfe0362a4de8f541c00b313bb3`, `after-0.5.0-first-launch/data/databases/ember.db` = `eeb15390d90d6d923977eaebd3c31972c940845fdb09a12d9fdc745858444db8`.
   - `git -C /home/jowker/Projects/ember status --short`: clean (empty).
+
+## 2026-11-28 (20:14–20:16 +04:00) — Graceful Quota-Preservation Pause
+- **Action:** User ordered temporary execution pause to preserve remaining Gemini weekly quota. Terminated Teamwork tree rooted at `86b3c149-ebbd-450c-86ea-763c6c2157de` (stopping Sentinel `task-37`/`task-38`, Project Orchestrator `b547607e`, `sub_orch_m1` `94b9f93e`, `sub_orch_m1c` `757e5559`, `sub_orch_e2e` `c0aef98e`, and `auditor_3` `fb41d918`).
+- **Pre-Pause Verification Snapshot (`M1.C` commits `f906a7a`, `8cbc47b`):** `4/5` verifiers complete (`challenger_1` APPROVE, `reviewer_1` APPROVE, `reviewer_2b` APPROVE, `challenger_2b` PASS w/ 2 low-sev observations written at `20:15 +04:00`); `auditor_3` (`fb41d918`) paused in Phase 4b after completing Phases 1–4a (`24/24` originals SHA-256 match, `14/14` Python tests OK).
+- **Post-Pause Verification:** Confirmed `0` active subagents, `0` background/cron tasks, `0` running Gradle/Kotlinc/Ember processes. `HEAD` preserved untouched at `8cbc47b`, untracked sibling `e2e/` preserved, and resume instructions written to `harness/RESUME_CHECKPOINT.md`.
+
+## 2026-11-28 (22:40–23:05 +04:00) — Gate A closure (Claude Code)
+- **Originals:** both production DB SHA-256 unchanged (`bced615e...`, `eeb15390...`); `/home/jowker/Projects/ember` at `0a92fe9`, `git status` clean.
+- **Python:** `python3 -B -m unittest discover -s scripts/tests` — 14/14 OK.
+- **Baseline:** `./gradlew testDebugUnitTest lintDebug assembleDebug --offline --no-daemon --max-workers=1` — BUILD SUCCESSFUL (7m47s); 193 tests / 42 suites, 0 failures (test XML timestamps from this run); lint 0 errors, 13 warnings; debug APK built.
+- **Forensic Phase 4b:** `MigrationTest`, `UsageMigrationTest`, `SanitizedFixtureMigrationTest`, `BackupV5Test` pass inside the run above. `MIGRATION_5_6` reviewed: only `ADD COLUMN` / `CREATE`, one backfill `UPDATE` of the new `activeDurationMs` on terminal rows; registered at the single `databaseBuilder` site.
+- **S2 low-severity notes:** (1) doc status mismatch — fixed by this update. (2) secret-pattern scan limited to `syncStates` — accepted: task and list titles are user text and pattern rejection could refuse legitimate backups; revisit with S4 sync.
+- **E2E:** `bash e2e/run_e2e.sh --tier all` — verdict FAIL (expected before S3–S7). Gradle 31 pass / 93 fail / 0 skip; Python contracts 26 pass / 3 fail (future `docs/integration`, `docs/analytics`, Google Tasks source); suite invariants PASS.
+- **E2E test defect found, not fixed:** see KNOWN_ISSUES §4.
+- **Gate:** S2 / M1.C **PASS**.

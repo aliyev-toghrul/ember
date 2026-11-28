@@ -1,14 +1,15 @@
 # Ember V1.1 Sprint Plan (`S0`–`S8`)
 
 > **Authoritative Mapping:** [`docs/specs/v1.1-requirements.md`](../docs/specs/v1.1-requirements.md) §7  
-> **Updated:** 2026-11-28 (Sprint S2 / Milestone M1.C)
+> **Updated:** 2026-11-28 23:05 +04:00  
+> **Execution Status:** ACTIVE (Claude Code). Release scope: [`docs/RELEASE_MVP.md`](../docs/RELEASE_MVP.md).
 
 | Milestone | Sprint(s) | Core Deliverables | Dependencies | Exit Gate & Checkpoint |
 |---|---|---|---|---|
 | **M1.A** | **S0** | Historical repository archaeology across `v0.1.0`–`v0.5.0` & 5 worktrees; canonical baseline `v0.5.0` (`0a92fe9`); isolated `ember-v1.1` clone (`v1.1/main`); `docs/UI_DESIGN_REFERENCES.md` | None | **DONE** (`4376a09`); originals SHA-256 untouched |
 | **M1.B** | **S1** | 6 `docs/research/` deliverables (literature foundations, 5 idiographic RQs, 30+14d protocol, SAP, privacy/limitations, supervisor approval doc) + `docs/specs/v1.1-requirements.md` | M1.A | **DONE** (`30db084`, `f553d44`, `cd1c9c2`); Blocker B3 noted |
-| **M1.C** | **S2** | `docs/architecture/v1.1-architecture.md` + `historical-archaeology.md:46` fix; `docs/migration/migration-plan.md`; Room `v6` (`6.json`, `MIGRATION_5_6`); `Backup v5` (`1..5`); sanitized `?immutable=1` fixtures & migration/backup tests; `AGENTS.md`, `CLAUDE.md`, `harness/*` | M1.A, M1.B | **IN_PROGRESS** — `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `scripts/tests` green + clean Git checkpoint |
-| **E2E Track** | Parallel | Opaque-box `e2e/` suite (`Tiers 1–4`, `e2e/run_e2e.sh`, `e2e/harness/verify_contracts.py`) built strictly from specs | M1 | Maintained independently in `e2e/`; never edited by `:app` workers |
+| **M1.C** | **S2** | `docs/architecture/v1.1-architecture.md` + `historical-archaeology.md:46` fix; `docs/migration/migration-plan.md`; Room `v6` (`6.json`, `MIGRATION_5_6`); `Backup v5` (`1..5`); sanitized `?immutable=1` fixtures & migration/backup tests; `AGENTS.md`, `CLAUDE.md`, `harness/*` | M1.A, M1.B | **DONE** (`f906a7a`, `8cbc47b`) — gate closed 2026-11-28, see `RUN_LOG.md` |
+| **E2E Track** | Parallel | Opaque-box `e2e/` suite (`Tiers 1–4`, `e2e/run_e2e.sh`, `e2e/harness/verify_contracts.py`) built strictly from specs | M1 | **RUN** — 57/152 pass before S3; remaining failures are unbuilt contracts plus 1 test defect |
 | **M2** | **S3** | Flexible Session Engine: remove 50-min default & `1..180` cap; `COUNTDOWN` / `OPEN_STOPWATCH` / `MANUAL_LOG`; `session_intervals`; 6-pillar `HybridGoalTag`; multi-session task decoupling; UI Light+Dark parity, `tnum`, circular focus ring, tick-ruler steppers | M1 | Unit + Robolectric + lint green; clean Git checkpoint |
 | **M3** | **S4** | Task priority & dueDate UI, standalone local task fallback, manual `available_time_entries`, official Google Tasks API v1 `tasks.readonly` sync + `google_task_lists`/`sync_state` + global `externalTaskId` dedup + `docs/integration/google-tasks.md` | M2 | Offline HTTP transport/fixture tests + Blocker B1 doc; clean Git checkpoint |
 | **M4** | **S5** | Extend `AndroidUsagePlatform.eventType()` (`SCREEN_*`, `KEYGUARD_*`), `UsageCorrelation` (`PhoneExposureResult`, `ExposureCoverage` `NULL` vs `0`), retention guard for >30d study extensions, offline `UsageEvents`/`dumpsys` fixtures + `docs/integration/android-phone-usage.md` | M2 | Offline correlation/fixture tests + Blocker B2 doc; clean Git checkpoint |

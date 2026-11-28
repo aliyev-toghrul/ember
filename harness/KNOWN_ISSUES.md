@@ -23,3 +23,6 @@
 - **Kotlin Metaspace Cap:** `gradle.properties:1` sets `-XX:MaxMetaspaceSize=384m` for 8GB RAM laptops, while `.github/workflows/android.yml:49` overrides `-XX:MaxMetaspaceSize=768m` for `testDebugUnitTest` on clean CI runners.
 - **Read-Only `~/.gradle` Sandbox Fallback:** Inside read-only container bind mounts, `./gradlew` fails trying to lock `~/.gradle/wrapper/dists/.../*.lck`; use a writable `GRADLE_USER_HOME` + `GRADLE_RO_DEP_CACHE=/home/jowker/.gradle/caches` (per `e2e/run_e2e.sh`).
 - **Missing `room-testing` in Offline Cache:** `androidx.room:room-testing` is absent from `~/.gradle/caches`; migration tests use Robolectric + `schemas/.../*.json` + sanitized `.db` fixtures.
+
+## 4. E2E Test Defect (open, needs user decision)
+Three `e2e/` assertions expect migrated sessions to store `timingMode = 'FLEXIBLE'`: `Tier1PersistenceAndSessionsTest.kt:87`, `Tier3DataAndIntegrationPairwiseTest.kt:137`, `Tier4UpgradeExportDeleteScenarioTest.kt:50`. Spec §4.1, ADR-004 and `migration-plan.md` require `MIGRATION_5_6` to store `'COUNTDOWN'`. The tests are wrong; they were not edited (the edit was denied by the Claude Code permission classifier). These stay failing until the user approves the change.
