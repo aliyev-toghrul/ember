@@ -49,3 +49,31 @@ for example `feat: add category filters`. PRs should explain resulting behavior,
 link relevant issues, list exact validation commands and include screenshots for
 visible changes. Exclude `.tooling/`, build outputs, signing keys, private backups
 and `local.properties`. Keep versioned Room schemas when changing persistence.
+
+## Ember V1.1 Invariants & Operational Rules
+
+### 1. Harness, State & Provenance
+- Read `harness/PROJECT_STATE.md`, `harness/SPRINT_PLAN.md`, `harness/KNOWN_ISSUES.md`, and `harness/ACCEPTANCE_CRITERIA.md` before starting milestone work; log decisions in `harness/DECISIONS.md` and verification runs in `harness/RUN_LOG.md`.
+- Legacy root `progress.md` is an archived `v0.1`–`v0.2` history ledger from the `v0.5.0` baseline; keep it untouched.
+
+### 2. Originals Preservation & Privacy
+- Never modify `/home/jowker/Projects/ember`, `/home/jowker/Projects/ember-worktrees/*`, or `.tooling/personal-production/*`.
+- Any read-only inspection of original SQLite databases MUST use `?immutable=1` URI mode (`sqlite3.connect("file:...?immutable=1", uri=True)`).
+- Never commit raw personal task/session strings, OAuth credentials, or tokens in code, docs, or test fixtures.
+
+### 3. Scientific & Analytical Guardrails
+- `NULL != 0` everywhere: unrecorded ratings, missing check-ins, migrated `v4`/`v5` session covariates, and unavailable/locked Android telemetry MUST remain `NULL` / `Not recorded`.
+- Exclude migrated `v4`/`v5` sessions from V1.1 study covariate denominators (`docs/research/experiment-protocol.md`).
+- Suppress inferential/CI readouts when `n < 5`. Never invent composite "productivity scores" or causal claims.
+
+### 4. UI & Anti-Slop Rules
+- Follow `docs/UI_DESIGN_REFERENCES.md` and `docs/architecture/v1.1-architecture.md`: Obsidian Dark + Daylight Light parity, `fontFeatureSettings = "tnum"` on numeric readouts, tactile tick-ruler steppers with `Not recorded / Skip`, `rememberFocusMotionEnabled()`, `48.dp` minimum touch targets, TalkBack/keyboard accessibility, and the anti-slop checklist.
+- Never run `npx skills add` or install external unverified UI kits or MCP servers.
+
+### 5. Build, Host Resource & Sandbox Rules
+- Always pass `--offline --no-daemon --max-workers=1` to `./gradlew` on this 8GB RAM / Intel HD 4400 host. Note `.github/workflows/android.yml:49` uses `-XX:MaxMetaspaceSize=768m` for `testDebugUnitTest` while `gradle.properties:1` sets `384m`.
+- Never delete or corrupt `.gradle/`. If `~/.gradle` is a read-only bind mount inside a container sandbox, use a writable `GRADLE_USER_HOME` with `GRADLE_RO_DEP_CACHE=/home/jowker/.gradle/caches` and the cached Gradle 8.12.1 distribution (same pattern as `e2e/run_e2e.sh`).
+
+### 6. Sibling `e2e/` Preservation
+- Never modify, refactor, or delete `e2e/` during `:app` feature sprints.
+- Run baseline `:app` tests without `--init-script`; run opaque-box E2E verification via `bash e2e/run_e2e.sh`.
