@@ -196,7 +196,7 @@ private fun PoolWidget(state: EmberState, modifier: Modifier, open: () -> Unit) 
             DotMatrix("${hours.toInt()}h", dot = 3.5.dp)
         }
         Meta(if (top == null) "of 10,000 h · start a session to fill it"
-            else "${state.tasks.firstOrNull { it.id == top.taskId }?.name ?: "Removed task"} · ${String.format(Locale.ENGLISH, "%.2f", top.shareOfPool * 100)}% of 10k h", maxLinesOne = true)
+            else "${String.format(Locale.ENGLISH, "%.2f", top.shareOfPool * 100)}% of 10k h · ${state.tasks.firstOrNull { it.id == top.taskId }?.name ?: "Removed task"}", maxLinesOne = true)
         // One dot per hour of the current 50-hour block, so early progress is visible.
         val lit = (hours % 50).toInt()
         DotGrid(lit, 50, 10, Hue.Practice.color.copy(alpha = 1f), description = "$lit of 50 hours in the current block")

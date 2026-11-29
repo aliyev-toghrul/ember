@@ -79,12 +79,23 @@ fun GlowCard(
     trailing: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val stackedHeader = LocalDensity.current.fontScale >= 1.5f
     Column(modifier.glow(hue, strength).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
-            Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary, modifier = Modifier.weight(1f))
-            trailing()
+        if (title != null) {
+            if (stackedHeader) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
+                        Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { trailing() }
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary, modifier = Modifier.weight(1f))
+                trailing()
+            }
         }
         content()
     }

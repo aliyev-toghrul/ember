@@ -519,17 +519,21 @@ internal fun BentoCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hue = bentoHue(title)
+    val stackedHeader = LocalDensity.current.fontScale >= 1.5f
     Box(modifier.fillMaxWidth().glow(hue, if (hue == Hue.Neutral) 0.6f else 0.75f)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary, modifier = Modifier.weight(1f))
+            if (stackedHeader) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
                 if (trailing != null) {
-                    Text(
-                        trailing,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = EmberColors.Muted,
-                    )
+                    Text(trailing, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = EmberColors.Muted)
                 }
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary, modifier = Modifier.weight(1f))
+                if (trailing != null) Text(
+                    trailing,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = EmberColors.Muted,
+                )
             }
             content()
         }
