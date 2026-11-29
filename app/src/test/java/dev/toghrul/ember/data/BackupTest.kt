@@ -12,7 +12,7 @@ class BackupTest {
     @Test fun backupRoundTripPreservesAllRecords() {
         assertEquals(valid, BackupCodec.decode(BackupCodec.encode(valid)))
     }
-    @Test fun unknownVersionIsRejected() { rejected(valid.copy(version = 6)) }
+    @Test fun unknownVersionIsRejected() { rejected(valid.copy(version = CURRENT_BACKUP_VERSION + 1)) }
     @Test fun duplicateTasksAreRejected() { rejected(valid.copy(tasks = valid.tasks + valid.tasks)) }
     @Test fun duplicateCategoryNamesAreRejected() {
         rejected(valid.copy(categories = valid.categories + CategoryRecord("d", "learning")))
@@ -32,6 +32,13 @@ class BackupTest {
     @Test fun missingHistoryCannotSilentlyEraseSavedHistory() {
         assertThrows(IllegalArgumentException::class.java) { BackupCodec.decode("{\"version\":1,\"tasks\":[],\"categories\":[]}") }
     }
+    private val book = ReadingGoalRecord("b", "Deep Work", null, 296, 0, "2026-11-29", "2026-12-20", 1)
+    private val withReading = valid.copy(readingGoals = listOf(book), readingLogs = listOf(ReadingLogRecord("l", "b", "2026-11-29", 24, 2)))
+    @Test fun readingGoalsRoundTrip() { assertEquals(withReading, BackupCodec.decode(BackupCodec.encode(withReading))) }
+    @Test fun orphanReadingLogIsRejected() { rejected(withReading.copy(readingGoals = emptyList())) }
+    @Test fun readingLogPastLastPageIsRejected() { rejected(withReading.copy(readingLogs = listOf(ReadingLogRecord("l", "b", "2026-11-29", 297, 2)))) }
+    @Test fun twoLogsForOneDayAreRejected() { rejected(withReading.copy(readingLogs = withReading.readingLogs + ReadingLogRecord("m", "b", "2026-11-29", 30, 3))) }
+    @Test fun readingInOldBackupVersionIsRejected() { rejected(withReading.copy(version = 5)) }
     private fun rejected(s: Snapshot) {
         assertThrows(IllegalArgumentException::class.java) { BackupCodec.decode(BackupCodec.encode(s)) }
     }

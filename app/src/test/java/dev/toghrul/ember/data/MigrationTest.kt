@@ -33,7 +33,7 @@ class MigrationTest {
             old.execSQL("INSERT INTO completions VALUES ('t','2026-01-01','UTC','Permanent note')")
             old.version = 1
         }
-        val migrated = Room.databaseBuilder(context, EmberDatabase::class.java,name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        val migrated = Room.databaseBuilder(context, EmberDatabase::class.java,name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         try {
             assertEquals("Permanent note", migrated.dao().completions().single().note)
             val task = migrated.dao().tasks().single()
@@ -63,7 +63,7 @@ class MigrationTest {
             old.execSQL("INSERT INTO task_preferences (taskId,focusMinutes,reminderMinuteOfDay,reminderEnabled,revision,nextReminderAtMs,deliveredCount) VALUES ('t',50,600,1,'revision',5000,1)")
             old.version = 2
         }
-        val migrated = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        val migrated = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         try {
             assertEquals("Permanent note", migrated.dao().completions().single().note)
             val session = migrated.dao().sessions().single()
@@ -95,7 +95,7 @@ class MigrationTest {
             old.execSQL("INSERT INTO next_steps VALUES ('n','t','Original next step',1000,NULL,0,1)")
             old.version = 3
         }
-        var db = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        var db = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         try {
             assertEquals("Original next step", db.dao().nextSteps().single().text)
             assertEquals("Original description", db.dao().tasks().single().description)
@@ -147,7 +147,7 @@ class MigrationTest {
             old.execSQL("INSERT INTO sessions VALUES ('s-run','t2','RUNNING','FOCUS',3000000,1500000,4000,4000,1,3004000,NULL,'','','g4',1,0,0)")
             old.version = 5
         }
-        val db = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_5_6).build()
+        val db = Room.databaseBuilder(context, EmberDatabase::class.java, name).addMigrations(MIGRATION_5_6, MIGRATION_6_7).build()
         try {
             val sessions = db.dao().sessions().associateBy { it.id }
             assertEquals(3_000_000L, sessions["s-fin"]!!.activeDurationMs)

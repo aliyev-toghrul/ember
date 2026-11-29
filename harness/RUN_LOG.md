@@ -71,3 +71,12 @@
 - **Tests:** `testDebugUnitTest` 226, 0 failures. `lintDebug` 0 errors.
 - **APK:** `dist/Ember-1.1.0-rc2-preview.apk`, versionCode 10, SHA-256 `5f20dafeb9272486e39ef9369578367b44a2f55a697f731492cc497e8df2177f`, `apksigner verify` OK.
 - **Not verified:** live Google sign-in and sync (needs the phone); no device run.
+
+## 2026-11-29 (13:56–18:50 +04:00) — 1.1.0-rc3 verification (Codex)
+- **Branch:** Created `v1.1/rc3` from `v1.1/main` with the rc3 worktree changes intact; no push.
+- **Targeted tests:** `testDebugUnitTest --tests '*GrowthFlowTest' --tests '*CalendarFlowTest' --tests '*UsageIndependenceTest' --tests '*UiRenderTest' --tests '*FocusIntegrationTest' --tests '*UsageSummaryTest'` — `BUILD SUCCESSFUL` in 5m09s.
+- **Full unit suite:** `testDebugUnitTest` — XML reports contain **239 tests across 52 suites, 0 failures, 0 errors, 1 skipped**. `ScreenRenderTest` is opt-in and was skipped in this run.
+- **Responsive screen renders:** `EMBER_SCREENS=1 testDebugUnitTest --tests '*ScreenRenderTest'` — `BUILD SUCCESSFUL` in 4m54s; 1 test, 0 failures/errors/skips; 26 PNGs in `app/build/screens/`. The Robolectric test sets Android animator duration scale to `0` to avoid draining the focus backdrop's infinite animation on the paused test looper.
+- **Lint:** `lintDebug` — `BUILD SUCCESSFUL` in 5m43s; 0 errors, 24 warnings (dependency update suggestions, Compose modifier conventions, and KTX suggestions); report at `app/build/reports/lint-results-debug.html`.
+- **Preview APK:** `assemblePreview` — `BUILD SUCCESSFUL` in 5m53s. `app/build/outputs/apk/preview/app-preview.apk` (`12,641,589` bytes), package `dev.toghrul.ember.next`, version `1.1.0-rc3`, label `Ember 1.1`; SHA-256 `0c866e47c83707bdecd1e96d20df2713c86f36c6e3074c98a9edfa7905b67b2a`.
+- **Command settings:** Gradle 8.12.1, offline, no daemon, one worker, JVM cap `-Xmx640m -XX:MaxMetaspaceSize=768m`, protected by `.gradle/ember-build.lock`.

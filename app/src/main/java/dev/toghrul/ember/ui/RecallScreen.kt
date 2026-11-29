@@ -15,6 +15,7 @@ import dev.toghrul.ember.domain.*
 import java.time.LocalDate
 import java.util.UUID
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecallScreen(state: EmberState, open: (String) -> Unit) {
     var showAll by rememberSaveable { mutableStateOf(false) }
@@ -24,29 +25,43 @@ fun RecallScreen(state: EmberState, open: (String) -> Unit) {
         val taskId = state.sessions.firstOrNull { it.id == p.sourceSessionId }?.taskId
         (taskFilter == null || taskId == taskFilter) && (showAll || (!p.archived && taskId in activeTasks && p.nextDate != null && p.nextDate <= state.today.toString()))
     }.sortedWith(compareBy<RecallPromptRecord> { it.nextDate ?: "9999-12-31" }.thenBy { it.id })
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val filterTasks = state.tasks.filter { t -> state.growth.prompts.any { p -> state.sessions.any { it.id == p.sourceSessionId && it.taskId == t.id } } }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ScreenHeader("Recall", "Try first. Compare. Decide when to revisit.") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!showAll, { showAll = false }, label = { Text("Ready to revisit") })
-            FilterChip(showAll, { showAll = true }, label = { Text("Library") })
-        } }
-        item { Column {
-            TextButton(onClick = { taskFilter = null }) { Text(if (taskFilter == null) "All tasks ✓" else "All tasks") }
-            state.tasks.filter { t -> state.growth.prompts.any { p -> state.sessions.any { it.id == p.sourceSessionId && it.taskId == t.id } } }.forEach { t ->
-                TextButton(onClick = { taskFilter = t.id }) { Text(t.name + if (taskFilter == t.id) " ✓" else "") }
-            }
-        } }
-        if (prompts.isEmpty()) item { GrowthCard { Text(if (showAll) "No questions saved here yet." else "Nothing scheduled for today.", style = MaterialTheme.typography.titleLarge); Text("Create a question from a saved work record in Progress. Practice is optional.", color = EmberColors.Muted) } }
-        if (!showAll && prompts.size > 5) item { Text("Showing five for a short review. The Library keeps every question available.", color = EmberColors.Muted) }
-        items(if (showAll) prompts else prompts.take(5), key = { it.id }) { p ->
-            GrowthCard(state.tasks.firstOrNull { t -> state.sessions.any { it.id == p.sourceSessionId && it.taskId == t.id } }?.name) {
-                Text(p.question, style = MaterialTheme.typography.titleLarge)
-                Text(if (p.archived) "Archived question" else p.nextDate?.let { "Review: $it" } ?: "No schedule", color = EmberColors.Muted)
-                val last = state.growth.attempts.filter { it.promptId == p.id }.maxByOrNull { it.reviewedAtMs }
-                if (last != null) Text("Last self-assessment: ${last.assessment.label()}", color = EmberColors.Gold)
-                Button(onClick = { open(p.id) }) { Text(if (p.archived) "Open question" else "Try this question") }
+        item {
+            PillToggle(
+                options = listOf(false, true),
+                selected = showAll,
+                label = { if (it) "Library" else "Ready to revisit" },
+                onSelect = { showAll = it },
+            )
+        }
+        if (filterTasks.isNotEmpty()) item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = taskFilter == null, onClick = { taskFilter = null }, label = { Text("All tasks") })
+                filterTasks.forEach { t ->
+                    FilterChip(selected = taskFilter == t.id, onClick = { taskFilter = t.id }, label = { Text(t.name) })
+                }
             }
         }
+        if (prompts.isEmpty()) item {
+            GlowCard(Hue.Recall, Modifier.fillMaxWidth(), title = "Recall queue", icon = Lucide.Brain, strength = 0.75f) {
+                Text(if (showAll) "No questions saved here yet" else "Nothing scheduled for today", style = MaterialTheme.typography.titleLarge)
+                Text("Create a question from a saved work record in Progress. Practice is optional.", color = EmberColors.Secondary)
+            }
+        }
+        if (!showAll && prompts.size > 5) item { Meta("Showing five for a short review. The Library keeps every question available.") }
+        items(if (showAll) prompts else prompts.take(5), key = { it.id }) { p ->
+            val taskName = state.tasks.firstOrNull { t -> state.sessions.any { it.id == p.sourceSessionId && it.taskId == t.id } }?.name
+            GlowCard(Hue.Recall, Modifier.fillMaxWidth(), title = taskName ?: "Recall", icon = Lucide.Brain, strength = 0.75f) {
+                Text(p.question, style = MaterialTheme.typography.titleLarge)
+                Meta(if (p.archived) "Archived question" else p.nextDate?.let { "Review: $it" } ?: "No schedule")
+                val last = state.growth.attempts.filter { it.promptId == p.id }.maxByOrNull { it.reviewedAtMs }
+                if (last != null) Meta("Last self-assessment: ${last.assessment.label()}", color = EmberColors.Gold)
+                PillButton(if (p.archived) "Open question" else "Try this question", { open(p.id) }, icon = Lucide.Play, filled = true)
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -61,36 +76,50 @@ fun RecallEditor(source: SessionRecord, existing: RecallPromptRecord?, state: Em
         var reference by rememberSaveable { mutableStateOf(existing?.reference ?: source.note.ifBlank { linked?.note.orEmpty() }) }
         var date by rememberSaveable { mutableStateOf(existing?.nextDate.orEmpty()) }
         var busy by remember { mutableStateOf(false) }
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ScreenHeader(if (existing == null) "Create Recall question" else "Edit question", back = back)
-            Text("Source: ${source.title.ifBlank { "Work session" }}", color = EmberColors.Muted)
-            GrowthField(question, { question = it }, "Question", 500, 3, !busy)
-            GrowthField(reference, { reference = it }, "Reference answer", 4000, 5, !busy)
-            Text("This reference is your comparison text. Editing the Notebook later will not silently change it.", color = EmberColors.Muted)
-            ReviewDateChoices(date, { date = it }, state.today, !busy)
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ScreenHeader(if (existing == null) "Create Recall question" else "Edit question", "Source: ${source.title.ifBlank { "Work session" }}", back = back)
+            PlainCard(Modifier.fillMaxWidth()) {
+                GrowthField(question, { question = it }, "Question", 500, 3, !busy)
+                GrowthField(reference, { reference = it }, "Reference answer", 4000, 5, !busy)
+                Meta("This reference is your comparison text. Editing the Notebook later will not silently change it.")
+            }
+            PlainCard(Modifier.fillMaxWidth()) {
+                ReviewDateChoices(date, { date = it }, state.today, !busy)
+            }
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-            Button(enabled = !busy && question.isNotBlank() && reference.isNotBlank(), onClick = {
-                busy = true
-                model.growthAction({ ok -> busy = false; if (ok) saved(id) }) {
-                    saveRecall(existing, RecallPromptRecord(id, source.id, question.trim(), reference.trim(), date.trim().ifBlank { null }, existing?.archived ?: false, UUID.randomUUID().toString()))
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Saving…" else "Save question") }
+            PillButton(
+                label = if (busy) "Saving…" else "Save question",
+                onClick = {
+                    busy = true
+                    model.growthAction({ ok -> busy = false; if (ok) saved(id) }) {
+                        saveRecall(existing, RecallPromptRecord(id, source.id, question.trim(), reference.trim(), date.trim().ifBlank { null }, existing?.archived ?: false, UUID.randomUUID().toString()))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Lucide.Check,
+                filled = true,
+                enabled = !busy && question.isNotBlank() && reference.isNotBlank(),
+            )
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewDateChoices(date: String, change: (String) -> Unit, today: LocalDate, enabled: Boolean) {
-    Text("Next review · your choice", style = MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text("Next review · your choice", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(1L to "Tomorrow", 3L to "3 days", 7L to "7 days").forEach { (days, label) ->
-            TextButton(enabled = enabled, onClick = { change(today.plusDays(days).toString()) }) { Text(label) }
+            val target = today.plusDays(days).toString()
+            FilterChip(selected = date == target, enabled = enabled, onClick = { change(target) }, label = { Text(label) })
         }
+        FilterChip(selected = date.isBlank(), enabled = enabled, onClick = { change("") }, label = { Text("No schedule") })
     }
     GrowthField(date, change, "Review date YYYY-MM-DD (optional)", 10, enabled = enabled)
-    TextButton(enabled = enabled, onClick = { change("") }) { Text("No schedule") }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecallPractice(prompt: RecallPromptRecord, state: EmberState, model: EmberViewModel, error: String?, back: () -> Unit,
     edit: () -> Unit, openSource: (String) -> Unit) {
@@ -105,47 +134,84 @@ fun RecallPractice(prompt: RecallPromptRecord, state: EmberState, model: EmberVi
         var date by rememberSaveable { mutableStateOf("") }
         var operation by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
         var busy by remember { mutableStateOf(false) }
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ScreenHeader("Recall practice", back = back)
-            Text(task?.name.orEmpty(), color = EmberColors.Gold)
-            Text(prompt.question, style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ScreenHeader("Recall practice", task?.name, back = back)
+            GlowCard(Hue.Recall, Modifier.fillMaxWidth(), title = task?.name ?: "Question", icon = Lucide.Brain, strength = 0.8f) {
+                Text(prompt.question, style = MaterialTheme.typography.headlineSmall)
+            }
             if (!readOnly) {
                 if (!revealed) {
-                    GrowthField(answer, { answer = it }, "Your answer", 4000, 4)
-                    Button(enabled = answer.isNotBlank(), onClick = { revealed = true; mental = false }, modifier = Modifier.fillMaxWidth()) { Text("Reveal reference") }
-                    TextButton(onClick = { answer = ""; mental = true; revealed = true }) { Text("I tried mentally — reveal") }
+                    PlainCard(Modifier.fillMaxWidth()) {
+                        GrowthField(answer, { answer = it }, "Your answer", 4000, 4)
+                        PillButton("Reveal reference", { revealed = true; mental = false }, Modifier.fillMaxWidth(), icon = Lucide.Eye, filled = true, enabled = answer.isNotBlank())
+                        PillButton("I tried mentally — reveal", { answer = ""; mental = true; revealed = true }, Modifier.fillMaxWidth(), icon = Lucide.Eye)
+                    }
                 } else {
-                    if (!mental) GrowthCard("Your attempt") { Text(answer) }
-                    GrowthCard("Reference answer") { Text(prompt.reference) }
-                    Text("Self-assessment", style = MaterialTheme.typography.titleMedium)
-                    RecallAssessment.entries.forEach { option -> FilterChip(assessment == option, { assessment = option }, enabled = !busy, label = { Text(option.label()) }) }
-                    ReviewDateChoices(date, { date = it }, state.today, !busy)
-                    if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-                    Button(enabled = !busy && assessment != null, modifier = Modifier.fillMaxWidth(), onClick = {
-                        busy = true
-                        model.growthAction({ ok -> busy = false; if (ok) back() }) {
-                            recordRecall(prompt, operation, answer, mental, assessment!!, date.trim().ifBlank { null })
+                    if (!mental) PlainCard(Modifier.fillMaxWidth()) {
+                        Meta("Your attempt")
+                        Text(answer)
+                    }
+                    GlowCard(Hue.Recall, Modifier.fillMaxWidth(), title = "Reference answer", icon = Lucide.Brain, strength = 0.7f) {
+                        Text(prompt.reference)
+                    }
+                    PlainCard(Modifier.fillMaxWidth()) {
+                        Text("Self-assessment", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RecallAssessment.entries.forEach { option -> FilterChip(assessment == option, { assessment = option }, enabled = !busy, label = { Text(option.label()) }) }
                         }
-                    }) { Text(if (busy) "Saving…" else "Save review") }
+                        ReviewDateChoices(date, { date = it }, state.today, !busy)
+                    }
+                    if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+                    PillButton(
+                        label = if (busy) "Saving…" else "Save review",
+                        onClick = {
+                            busy = true
+                            model.growthAction({ ok -> busy = false; if (ok) back() }) {
+                                recordRecall(prompt, operation, answer, mental, assessment!!, date.trim().ifBlank { null })
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Lucide.Check,
+                        filled = true,
+                        enabled = !busy && assessment != null,
+                    )
                 }
-            } else { Text("Archived · previous attempts remain available", color = EmberColors.Muted); GrowthCard("Reference answer") { Text(prompt.reference) } }
+            } else {
+                Meta("Archived · previous attempts remain available")
+                PlainCard(Modifier.fillMaxWidth()) {
+                    Meta("Reference answer")
+                    Text(prompt.reference)
+                }
+            }
             // Source/history can reveal the answer, so gate them during a new attempt too.
             if (revealed || readOnly) {
-                TextButton(onClick = { openSource(prompt.sourceSessionId) }) { Text("Open source work") }
-                SectionTitle("Previous attempts")
-                state.growth.attempts.filter { it.promptId == prompt.id }.sortedByDescending { it.reviewedAtMs }.forEach { a ->
-                    GrowthCard(a.assessment.label()) {
-                        Text(java.time.Instant.ofEpochMilli(a.reviewedAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(), color = EmberColors.Muted)
-                        Text(a.question)
-                        Text(if (a.mental) "Mental attempt · no written answer" else a.answer)
-                        Text("Reference used: ${a.reference}", color = EmberColors.Muted)
+                PillButton("Open source work", { openSource(prompt.sourceSessionId) }, Modifier.fillMaxWidth(), icon = Lucide.Link)
+                val attempts = state.growth.attempts.filter { it.promptId == prompt.id }.sortedByDescending { it.reviewedAtMs }
+                if (attempts.isNotEmpty()) {
+                    SectionTitle("Previous attempts", "${attempts.size}")
+                    attempts.forEach { a ->
+                        PlainCard(Modifier.fillMaxWidth()) {
+                            Meta("${a.assessment.label()} · ${java.time.Instant.ofEpochMilli(a.reviewedAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}")
+                            Text(a.question, style = MaterialTheme.typography.titleSmall)
+                            Text(if (a.mental) "Mental attempt · no written answer" else a.answer, color = EmberColors.Secondary)
+                            Meta("Reference used: ${a.reference}")
+                        }
                     }
                 }
             }
             if (task?.archived == false) {
-                TextButton(onClick = edit) { Text("Edit question / schedule") }
-                TextButton(enabled = !busy, onClick = { busy = true; model.growthAction({ ok -> busy = false; if (ok) back() }) { saveRecall(prompt, prompt.copy(archived = !prompt.archived)) } }) { Text(if (prompt.archived) "Unarchive question" else "Archive question") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Edit question / schedule", edit, Modifier.weight(1f), icon = Lucide.Pencil)
+                    PillButton(
+                        label = if (prompt.archived) "Unarchive question" else "Archive question",
+                        onClick = { busy = true; model.growthAction({ ok -> busy = false; if (ok) back() }) { saveRecall(prompt, prompt.copy(archived = !prompt.archived)) } },
+                        modifier = Modifier.weight(1f),
+                        icon = Lucide.Archive,
+                        enabled = !busy,
+                    )
+                }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

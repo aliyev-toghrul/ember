@@ -43,6 +43,8 @@ data class EmberState(
     val syncStates: List<SyncStateRecord> = emptyList(),
     val experimentConfigs: List<ExperimentConfigRecord> = emptyList(),
     val dailyCheckins: List<DailyCheckinRecord> = emptyList(),
+    val readingGoals: List<ReadingGoalRecord> = emptyList(),
+    val readingLogs: List<ReadingLogRecord> = emptyList(),
 )
 
 private data class V11State(
@@ -82,6 +84,9 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
                 experimentConfigs = extra.experimentConfigs,
                 dailyCheckins = extra.dailyCheckins,
             )
+        }
+        .combine(dao.observeReadingGoals().combine(dao.observeReadingLogs()) { g, l -> g to l }) { state, (goals, logs) ->
+            state.copy(readingGoals = goals, readingLogs = logs)
         }
         .combine(day) { state, today -> state.copy(today = today) }
 
@@ -305,6 +310,48 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         notification.value = "Observational window closed."
+    }
+
+    fun addReadingGoal(title: String, author: String?, totalPages: Int, startPage: Int, targetDate: LocalDate, onSaved: () -> Unit = {}) = action(onSaved) {
+        val today = LocalDate.now()
+        validateReadingGoal(title, totalPages, startPage, today, targetDate)
+        store.mutate {
+            dao.saveReadingGoal(ReadingGoalRecord(UUID.randomUUID().toString(), title.trim(), author?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_BOOK_TITLE),
+                totalPages, startPage, today.toString(), targetDate.toString(), store.clock().wallMs))
+        }
+    }
+
+    fun updateReadingGoal(goal: ReadingGoalRecord, totalPages: Int, targetDate: LocalDate, onSaved: () -> Unit = {}) = action(onSaved) {
+        validateReadingGoal(goal.title, totalPages, goal.startPage, LocalDate.parse(goal.startDate), targetDate)
+        store.mutate {
+            val maxLogged = dao.readingLogs().filter { it.goalId == goal.id }.maxOfOrNull { it.page } ?: 0
+            require(maxLogged <= totalPages) { "You already logged page $maxLogged, so the book has at least that many pages." }
+            dao.saveReadingGoal(goal.copy(totalPages = totalPages, targetDate = targetDate.toString()))
+        }
+    }
+
+    /** Records the page reached on [date]. Null removes that day's entry, leaving it unrecorded rather than zero. */
+    fun logReadingPage(goal: ReadingGoalRecord, page: Int?, date: LocalDate = LocalDate.now(), onSaved: () -> Unit = {}) = action(onSaved) {
+        val key = date.toString()
+        store.mutate {
+            val goal = dao.readingGoal(goal.id) ?: throw IllegalArgumentException("This book no longer exists.")
+            if (page == null) dao.deleteReadingLog(goal.id, key)
+            else {
+                validateReadingPage(page, goal)
+                val existing = dao.readingLog(goal.id, key)
+                dao.saveReadingLog(ReadingLogRecord(existing?.id ?: UUID.randomUUID().toString(), goal.id, key, page, store.clock().wallMs))
+                val finished = page >= goal.totalPages
+                if (finished != (goal.finishedAtMs != null)) dao.saveReadingGoal(goal.copy(finishedAtMs = if (finished) store.clock().wallMs else null))
+            }
+        }
+    }
+
+    fun archiveReadingGoal(goal: ReadingGoalRecord, archived: Boolean) = action {
+        store.mutate { dao.saveReadingGoal(goal.copy(archived = archived)) }
+    }
+
+    fun deleteReadingGoal(goal: ReadingGoalRecord) = action {
+        store.mutate { dao.deleteReadingGoal(goal.id) }
     }
 
     fun setDailyCheckin(date: LocalDate, status: DailyCheckinStatus?, note: String? = null) = action {

@@ -66,20 +66,22 @@ class CalendarFlowTest {
         val dayLabel = day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH))
         fun selectedDate() = dateNode(dayLabel)?.config?.getOrNull(SemanticsProperties.Selected) == true
         try {
-            await("Today opens") { has("Today") && has("Calendar") }
-            clickText("Calendar")
+            await("Today opens") { has("Today") && hasAny("Calendar") }
+            clickAny("Calendar")
             await("Current calendar opens") { has("Previous month") }
             await("Initial current month finishes loading") {
                 val state=ViewModelProvider(activity)[DayViewModel::class.java].month.value
                 state.data?.month==YearMonth.from(today) && !state.loading
             }
             activity.onBackPressedDispatcher.onBackPressed()
-            await("Today is available for a new completion") {has("Complete today")}
-            clickText("Complete today")
+            scrollUntil("Today is available for a new completion") { hasAny("Complete $title today") }
+            clickAny("Complete $title today")
             await("Completion is saved outside the calendar") {
                 ViewModelProvider(activity)[EmberViewModel::class.java].state.value.completions.any {it.taskId=="calendar-fixture" && it.date==today.toString()}
             }
-            clickText("Calendar")
+            scrollToTop()
+            await("Calendar header visible") { hasAny("Calendar") }
+            clickAny("Calendar")
             await("Reopening refreshes cached core records") {
                 val state=ViewModelProvider(activity)[DayViewModel::class.java].month.value
                 !state.loading && state.data?.markers?.get(today)?.completions==1
@@ -99,7 +101,7 @@ class CalendarFlowTest {
             activity.onBackPressedDispatcher.onBackPressed()
             await("Back retains month and selected date") { has("Previous month") && selectedDate() }
             activity.onBackPressedDispatcher.onBackPressed()
-            await("Calendar returns to Today") { has("Today") && has("Calendar") }
+            await("Calendar returns to Today") { has("Today") && hasAny("Calendar") }
 
             // Render the same persisted month at exactly 320dp and 2x text, using the existing fixture idiom.
             val data = runBlocking { withTimeout(15_000) { DayRepository(store.db).month(month, ZoneId.systemDefault()) } }
@@ -140,6 +142,10 @@ class CalendarFlowTest {
         return root(activity.window.decorView)?.let { descend(it.semanticsOwner.unmergedRootSemanticsNode) }.orEmpty()
     }
     private fun has(text: String) = nodes().any { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+    private fun hasAny(label: String) = nodes().any { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == label } == true
+    }
     private fun dateNode(label: String) = nodes().firstOrNull { node ->
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$label,") } == true
     }
@@ -148,6 +154,29 @@ class CalendarFlowTest {
         assertTrue(target.config[SemanticsActions.OnClick].action!!.invoke()); pump()
     }
     private fun clickText(text: String) = click(nodes().first { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true })
+    private fun clickAny(label: String) = click(nodes().first { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == label } == true
+    })
+    private fun scrollToTop() {
+        nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action != null }?.let {
+            runCatching { it.config[SemanticsActions.ScrollToIndex].action!!.invoke(0) }
+            pump()
+        }
+    }
+    private fun scrollUntil(label: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 15_000_000_000L
+        var idx = 0
+        while (System.nanoTime() < end) {
+            pump(); if (condition()) return
+            nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action != null }?.let {
+                runCatching { it.config[SemanticsActions.ScrollToIndex].action!!.invoke(idx) }
+                idx = (idx + 2) % 12
+            }
+            Thread.sleep(10)
+        }
+        fail("$label. Visible: " + nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString { it.text })
+    }
     private fun await(label: String, condition: () -> Boolean) {
         val end = System.nanoTime() + 15_000_000_000L
         while (System.nanoTime() < end) { pump(); if (condition()) return; Thread.sleep(10) }

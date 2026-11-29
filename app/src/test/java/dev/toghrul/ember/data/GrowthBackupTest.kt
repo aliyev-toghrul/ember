@@ -6,11 +6,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GrowthBackupTest {
-    @Test fun exportsVersionFiveAndRequiresItsCollections() {
+    @Test fun exportsCurrentVersionAndRequiresItsCollections() {
         val encoded = BackupCodec.encode(Snapshot())
-        assertTrue(encoded.contains("\"version\": 5"))
+        assertTrue(encoded.contains("\"version\": $CURRENT_BACKUP_VERSION"))
         assertTrue(runCatching { BackupCodec.decode("""{"version":4,"categories":[],"tasks":[],"completions":[],"sessions":[],"preferences":[],"nextSteps":[]}""") }.isFailure)
         assertTrue(runCatching { BackupCodec.decode("""{"version":5,"categories":[],"tasks":[],"completions":[],"sessions":[],"preferences":[],"nextSteps":[],"outcomes":[],"milestones":[],"workRecords":[],"recallPrompts":[],"recallAttempts":[]}""") }.isFailure)
+        // A v6 backup must carry the reading collections.
+        assertTrue(runCatching { BackupCodec.decode("""{"version":6,"categories":[],"tasks":[],"completions":[],"sessions":[],"preferences":[],"nextSteps":[],"outcomes":[],"milestones":[],"workRecords":[],"recallPrompts":[],"recallAttempts":[],"sessionIntervals":[],"availableTimeEntries":[],"googleTaskLists":[],"syncStates":[],"experimentConfigs":[],"dailyCheckins":[]}""") }.isFailure)
     }
     @Test fun oldV3AndInvalidGrowthCollectionsAreHandledBeforeReplacement() {
         val old = BackupCodec.decode("""{"version":3,"categories":[],"tasks":[{"id":"t","name":"ML","createdAt":1}],"completions":[],"sessions":[],"preferences":[],"nextSteps":[{"id":"n","taskId":"t","text":"Keep me","createdAtMs":1}]}""")

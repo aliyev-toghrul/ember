@@ -9,9 +9,9 @@ import com.google.android.gms.common.api.Scope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -105,75 +105,83 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 32.dp),
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ScreenHeader("Your Ember", "Built for Toghrul", back = back) }
         item {
-            Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Your data stays with you.", style = MaterialTheme.typography.titleLarge)
-                    Text("This backup covers habits, focus, work and Recall. Usage history is not included. Export before changing phones or uninstalling.",
-                        Modifier.padding(top = 8.dp, bottom = 16.dp), color = EmberColors.Muted)
-                    Button(onClick = { exporter.launch("ember-${state.today}.json") }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
-                    OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
-                }
+            GlowCard(Hue.Neutral, Modifier.fillMaxWidth(), title = "Backup", icon = Lucide.Download, strength = 0.7f) {
+                Text("Your data stays with you", style = MaterialTheme.typography.titleLarge)
+                Text("This backup covers habits, focus, work, reading and Recall. Usage history is not included. Export before changing phones or uninstalling.",
+                    color = EmberColors.Secondary)
+                PillButton("Export backup", { exporter.launch("ember-${state.today}.json") }, Modifier.fillMaxWidth(), icon = Lucide.Download, filled = true)
+                PillButton("Restore backup", { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth(), icon = Lucide.Upload)
             }
         }
         if (usage != null) item { UsageSettings(usage) }
         item {
             val sync = state.syncStates.firstOrNull { it.provider == GOOGLE_TASKS_PROVIDER }
             val gtaskCount = state.tasks.count { it.sourceProvider == dev.toghrul.ember.domain.TaskSourceProvider.GOOGLE_TASKS }
-            Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Google Tasks (read-only)", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Status: ${sync?.lastStatus?.let { if (it == "NO_CREDENTIALS") "Not connected" else it } ?: "Not connected"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks",
-                        color = EmberColors.Muted,
-                    )
-                    if (sync?.lastError != null) {
-                        Text(sync.lastError, color = EmberColors.Gold, style = MaterialTheme.typography.bodySmall)
-                    }
-                    OutlinedButton(
-                        onClick = ::connectGoogleTasks, enabled = !connecting,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (connecting) "Connecting…" else if (sync?.lastStatus == "OK" || sync?.lastStatus == "NOT_MODIFIED") "Sync Google Tasks now" else "Connect Google Tasks") }
-                    Text("Read-only. Ember never changes your Google Tasks.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall)
+            PlainCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Lucide.RefreshCw, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
+                    Text("Google Tasks (read-only)", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
                 }
+                Meta("Status: ${sync?.lastStatus?.let { if (it == "NO_CREDENTIALS") "Not connected" else it } ?: "Not connected"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks")
+                if (sync?.lastError != null) {
+                    Text(sync.lastError, color = EmberColors.Gold, style = MaterialTheme.typography.bodySmall)
+                }
+                PillButton(
+                    label = if (connecting) "Connecting…" else if (sync?.lastStatus == "OK" || sync?.lastStatus == "NOT_MODIFIED") "Sync Google Tasks now" else "Connect Google Tasks",
+                    onClick = ::connectGoogleTasks,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Lucide.RefreshCw,
+                    enabled = !connecting,
+                )
+                Meta("Read-only. Ember never changes your Google Tasks.")
             }
         }
         item {
-            Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Full research archive & deletion", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Exports all tables including phone usage (no OAuth secrets). Deletion permanently clears all local records.",
-                        color = EmberColors.Muted,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Anonymize app package names", modifier = Modifier.weight(1f))
-                        Switch(checked = anonymizeArchive, onCheckedChange = { anonymizeArchive = it })
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                pendingArchiveFormat = "json"
-                                archiveExporter.launch("ember-archive-${state.today}.json")
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Export JSON") }
-                        OutlinedButton(
-                            onClick = {
-                                pendingArchiveFormat = "csv"
-                                archiveExporter.launch("ember-archive-${state.today}.csv")
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Export CSV") }
-                    }
-                    TextButton(
-                        onClick = { deleteConfirmInput = ""; showDeleteDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Delete all local data", color = EmberColors.Error) }
+            PlainCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Lucide.Layers, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
+                    Text("Full research archive & deletion", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
                 }
+                Text(
+                    "Exports all tables including phone usage (no OAuth secrets). Deletion permanently clears all local records.",
+                    color = EmberColors.Secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Anonymize app package names", modifier = Modifier.weight(1f))
+                    Switch(checked = anonymizeArchive, onCheckedChange = { anonymizeArchive = it })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(
+                        label = "Export JSON",
+                        onClick = {
+                            pendingArchiveFormat = "json"
+                            archiveExporter.launch("ember-archive-${state.today}.json")
+                        },
+                        modifier = Modifier.weight(1f),
+                        icon = Lucide.Download,
+                    )
+                    PillButton(
+                        label = "Export CSV",
+                        onClick = {
+                            pendingArchiveFormat = "csv"
+                            archiveExporter.launch("ember-archive-${state.today}.csv")
+                        },
+                        modifier = Modifier.weight(1f),
+                        icon = Lucide.Download,
+                    )
+                }
+                PillButton(
+                    label = "Delete all local data",
+                    onClick = { deleteConfirmInput = ""; showDeleteDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Lucide.Trash,
+                    destructive = true,
+                )
             }
         }
         item { DeliveryStatus(model::reportError, requestAlerts) }
@@ -182,26 +190,25 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             Text("Archiving keeps your history. Restoring a task resumes daily tracking without adding missed days.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         val archived = state.tasks.filter { it.archived }
-        if (archived.isEmpty()) item { Text("No archived tasks.", Modifier.padding(vertical = 12.dp), color = EmberColors.Muted) }
+        if (archived.isEmpty()) item { Meta("No archived tasks", Modifier.padding(vertical = 8.dp)) }
         items(archived, key = { it.id }) { task ->
-            Card(onClick = { openTask(task.id) }, colors = CardDefaults.cardColors(containerColor = EmberColors.Surface), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(task.name, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { model.archive(task.id, false) }) { Text("Restore task") }
+            PlainCard(Modifier.fillMaxWidth(), onClick = { openTask(task.id) }) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(task.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    PillButton("Restore task", { model.archive(task.id, false) }, icon = Lucide.RotateCcw)
                 }
             }
         }
         item {
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = EmberColors.Border)
             Text("Ember ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-            Text("A little progress, every day.", Modifier.padding(top = 4.dp), color = EmberColors.Muted)
-            Text("Offline • No account • No analytics", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
+            Meta("A little progress, every day · Offline · No account · No telemetry", Modifier.padding(top = 4.dp))
         }
     }
     if (pendingImport != null) AlertDialog(onDismissRequest = { pendingImport = null }, title = { Text("Replace your saved data?") },
         text = { Text("This replaces current tasks, sessions, notebook notes and history. Saved usage stays separate. Imported timers stop and reminders stay off until you enable them. Export your current data first to keep it.") },
-        confirmButton = { TextButton(onClick = { val text = pendingImport!!; pendingImport = null; model.importBackup(text) }) { Text("Replace and restore") } },
-        dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } })
+        confirmButton = { PillButton("Replace and restore", { val text = pendingImport!!; pendingImport = null; model.importBackup(text) }, filled = true) },
+        dismissButton = { PillButton("Cancel", { pendingImport = null }) })
     if (showDeleteDialog) AlertDialog(
         onDismissRequest = { showDeleteDialog = false },
         title = { Text("Delete all local Ember data?") },
@@ -218,15 +225,18 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = deleteConfirmInput.trim() == DataLifecycleManager.DELETE_CONFIRMATION_TOKEN,
+            PillButton(
+                label = "Delete everything",
                 onClick = {
                     val token = deleteConfirmInput.trim()
                     showDeleteDialog = false
                     model.deleteAllUserData(token) {}
                 },
-            ) { Text("Delete everything", color = EmberColors.Error) }
+                enabled = deleteConfirmInput.trim() == DataLifecycleManager.DELETE_CONFIRMATION_TOKEN,
+                filled = true,
+                destructive = true,
+            )
         },
-        dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } },
+        dismissButton = { PillButton("Cancel", { showDeleteDialog = false }) },
     )
 }

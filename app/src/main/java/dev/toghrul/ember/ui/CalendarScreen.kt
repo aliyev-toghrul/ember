@@ -51,30 +51,28 @@ fun CalendarScreen(
                 ScreenHeader("Calendar", "Your days, in view", back = onBack)
             }
             item(key = "month-controls") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlowCard(Hue.Neutral, Modifier.fillMaxWidth(), title = "Month", icon = Lucide.Calendar, strength = 0.7f) {
                     Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
-                        style = MaterialTheme.typography.headlineLarge)
+                        style = MaterialTheme.typography.headlineMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(onClick = { onMonth(month.minusMonths(1)) }) { Text("Previous month") }
-                        OutlinedButton(onClick = { onMonth(month.plusMonths(1)) },
-                            enabled = month < YearMonth.from(today)) { Text("Next month") }
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillButton("Previous month", { onMonth(month.minusMonths(1)) }, icon = Lucide.ChevronLeft)
+                        PillButton("Next month", { onMonth(month.plusMonths(1)) }, icon = Lucide.ChevronRight, enabled = month < YearMonth.from(today))
                         if (month != YearMonth.from(today)) {
-                            TextButton(onClick = { onMonth(YearMonth.from(today)) }) { Text("Current month") }
+                            PillButton("Current month", { onMonth(YearMonth.from(today)) }, icon = Lucide.Calendar)
                         }
                     }
-                    Text("Choose a day to see its activity. Future dates are unavailable.",
-                        color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Meta("Choose a day to see its activity. Future dates are unavailable.")
                 }
             }
             if (loading) item(key = "loading") {
-                GrowthCard { Text("Loading this month’s activity…", color = EmberColors.Muted) }
+                PlainCard(Modifier.fillMaxWidth()) { Text("Loading this month’s activity…", color = EmberColors.Muted) }
             }
             if (error != null) item(key = "error") {
-                GrowthCard {
+                PlainCard(Modifier.fillMaxWidth()) {
                     Text("Could not load this month’s activity.", color = EmberColors.Error)
                     Text(error, style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
-                    TextButton(onClick = { onMonth(month) }) { Text("Retry month") }
+                    PillButton("Retry month", { onMonth(month) }, icon = Lucide.RefreshCw)
                 }
             }
             if (!useList) {
@@ -112,7 +110,7 @@ fun CalendarScreen(
             }
             if (!loading && error == null && dates.none { markers[it]?.hasActivity() == true }) {
                 item(key = "empty") {
-                    GrowthCard {
+                    PlainCard(Modifier.fillMaxWidth()) {
                         Text("No habit, focus, work or Recall entries this month.", style = MaterialTheme.typography.titleMedium)
                         Text("Choose a day to see its details and available usage history.", color = EmberColors.Muted)
                     }

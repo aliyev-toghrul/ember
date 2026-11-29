@@ -8,8 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -164,10 +162,12 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     Scaffold(containerColor = EmberColors.Background, contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if(screen == "root") NavigationBar(containerColor = EmberColors.Background, tonalElevation = 0.dp) {
-                NavigationBarItem(selected = tab == "dashboard", onClick = { tab = "dashboard" }, icon = { Icon(Icons.Default.Home,null) }, label = { Text("Today") })
-                NavigationBarItem(selected = tab == "analytics", onClick = { tab = "analytics" }, icon = { BarMark() }, label = { Text("Stats") })
-                NavigationBarItem(selected = tab == "progress", onClick = { tab = "progress" }, icon = { Text("◈") }, label = { Text("Progress") })
-                NavigationBarItem(selected = tab == "recall", onClick = { tab = "recall" }, icon = { Text("?") }, label = { Text("Recall") })
+                val itemColors = NavigationBarItemDefaults.colors(selectedIconColor = EmberColors.Background, selectedTextColor = EmberColors.Text,
+                    indicatorColor = EmberColors.Text, unselectedIconColor = EmberColors.Muted, unselectedTextColor = EmberColors.Muted)
+                listOf(Triple("dashboard", "Today", Lucide.House), Triple("analytics", "Stats", Lucide.ChartColumn), Triple("reading", "Reading", Lucide.BookOpen),
+                    Triple("progress", "Progress", Lucide.Target), Triple("recall", "Recall", Lucide.Brain)).forEach { (id, label, icon) ->
+                    NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null, Modifier.size(22.dp)) }, label = { Text(label) }, colors = itemColors)
+                }
             }
         }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -201,20 +201,20 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                         if(session != null) {
                             if(screen == "workEditor") WorkEditor(session,state,model,message,::back) { saved.removeState(key); screen = "work" }
                             else WorkDetail(session,state,model,::back,{ screen = "workEditor" },{ promptId = null; recallBack = "work"; screen = "recallEdit" },::openWork)
-                        } else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Record no longer available · Back to Today") }
+                        } else if(!state.loading) Box(Modifier.padding(20.dp)) { PillButton("Record no longer available · Back to Today", { screen = "root" }, icon = Lucide.ArrowLeft) }
                     }
                     "recallEdit" -> {
                         val prompt = state.growth.prompts.firstOrNull { it.id == promptId }
                         val source = state.sessions.firstOrNull { it.id == (prompt?.sourceSessionId ?: sessionId) }
                         if(source != null && (promptId == null || prompt != null)) RecallEditor(source,prompt,state,model,message,::back) { id -> saved.removeState(key); promptId = id; tab = "recall"; screen = "recallPractice" }
-                        else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Source no longer available · Back to Today") }
+                        else if(!state.loading) Box(Modifier.padding(20.dp)) { PillButton("Source no longer available · Back to Today", { screen = "root" }, icon = Lucide.ArrowLeft) }
                     }
                     "recallPractice" -> {
                         val prompt = state.growth.prompts.firstOrNull { it.id == promptId }
                         if(prompt != null) RecallPractice(prompt,state,model,message,{ saved.removeState(key); tab = "recall"; screen = "root" },{ recallBack = "recallPractice"; screen = "recallEdit" },::openWork)
-                        else if(!state.loading) TextButton(onClick = { screen = "root" }) { Text("Question no longer available · Back to Recall") }
+                        else if(!state.loading) Box(Modifier.padding(20.dp)) { PillButton("Question no longer available · Back to Recall", { screen = "root" }, icon = Lucide.ArrowLeft) }
                     }
-                    "leaderboard" -> Column { TextButton(onClick = { screen = "root" }) { Text("Back to Progress") }; Box(Modifier.weight(1f)) { Leaderboard(state,::openTask) } }
+                    "leaderboard" -> Leaderboard(state, ::openTask, back = { screen = "root" })
                     "planner" -> PlannerScreen(state, model, ::back, ::prepare, ::openTask)
                     "settings" -> Settings(state,model,{ screen = "root" },::openTask,usage)
                     "editor" -> if(selectedId != null && state.loading) CircularProgressIndicator()
@@ -242,7 +242,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                             workTrail = emptyList(); workBack = "root"; sessionId = session.id; screen = "workEditor"
                         })
                         else if(state.loading) CircularProgressIndicator()
-                        else Column(Modifier.padding(20.dp)) { Text("No active session."); TextButton(onClick = { screen = "root" }) { Text("Back to dashboard") } }
+                        else Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("No active session."); PillButton("Back to Today", { screen = "root" }, icon = Lucide.ArrowLeft) }
                     }
                     else -> Column(Modifier.fillMaxSize()) {
                         if(stripSession != null) state.tasks.firstOrNull { it.id == stripSession.taskId }?.let { task ->
@@ -255,7 +255,8 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                                 "analytics" -> AnalyticsScreen(state, model, usageState, { screen = "planner" }, ::openCalendar)
                                 "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" },::openCalendar)
                                 "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
-                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails, { tab = "analytics" }, { screen = "planner" })
+                                "reading" -> ReadingScreen(state, model)
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails, { tab = "analytics" }, { screen = "planner" }, { tab = "reading" })
                             }
                         }
                     }
@@ -265,6 +266,6 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     }
     if(conflictId != null) AlertDialog(onDismissRequest = { conflictId = null }, title = { Text("A session is already active") },
         text = { Text("Return to it and pause or cancel before starting another session.") },
-        confirmButton = { TextButton(onClick = { val id = conflictId!!; conflictId = null; openSession(id) }) { Text("Open active session") } },
-        dismissButton = { TextButton(onClick = { conflictId = null }) { Text("Stay here") } })
+        confirmButton = { PillButton("Open active session", { val id = conflictId!!; conflictId = null; openSession(id) }, filled = true) },
+        dismissButton = { PillButton("Stay here", { conflictId = null }) })
 }

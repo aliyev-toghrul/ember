@@ -29,22 +29,21 @@ fun DayDetailScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(EmberColors.Background),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ScreenHeader("Day details", day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)),
                     back = onBack)
-                Text("Day boundaries: $zoneId", color = EmberColors.Muted,
-                    style = MaterialTheme.typography.bodyMedium)
+                Meta("Day boundaries: $zoneId")
             }
         }
         if (loading) item(key = "loading") {
-            GrowthCard { Text("Loading saved activity…", color = EmberColors.Muted) }
+            PlainCard(Modifier.fillMaxWidth()) { Text("Loading saved activity…", color = EmberColors.Muted) }
         }
         if (error != null) item(key = "core-error") {
-            GrowthCard {
+            PlainCard(Modifier.fillMaxWidth()) {
                 Text("Could not load saved activity.", color = EmberColors.Error)
                 Text(error, style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
                 Text("Return to the calendar and open this day again to retry.", color = EmberColors.Muted)
@@ -58,7 +57,7 @@ fun DayDetailScreen(
             daySection("work", "Work", core.work, "No work records saved on this day.")
             daySection("recall", "Recall", core.recall, "No Recall activity recorded on this day.")
         } else if (!loading && error == null) item(key = "core-unavailable") {
-            GrowthCard { Text("Saved activity is unavailable. Return to the calendar and open this day again.",
+            PlainCard(Modifier.fillMaxWidth()) { Text("Saved activity is unavailable. Return to the calendar and open this day again.",
                 color = EmberColors.Muted) }
         }
         // The parent owns usage loading, errors and source permissions independently of core activity.
@@ -74,10 +73,10 @@ private fun LazyListScope.daySection(
     note: String? = null,
 ) {
     item(key = "$key:heading") {
-        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("$title (${entries.size})", style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })
-            if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
+            if (note != null) Meta(note)
         }
     }
     if (entries.isEmpty()) item(key = "$key:empty") {
@@ -85,9 +84,9 @@ private fun LazyListScope.daySection(
             modifier = Modifier.padding(bottom = 4.dp))
     }
     items(entries, key = { "$key:${it.id}" }) { entry ->
-        GrowthCard {
+        PlainCard(Modifier.fillMaxWidth()) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium)
-            if (entry.detail.isNotBlank()) Text(entry.detail, color = EmberColors.Muted,
+            if (entry.detail.isNotBlank()) Text(entry.detail, color = EmberColors.Secondary,
                 style = MaterialTheme.typography.bodyMedium)
         }
     }

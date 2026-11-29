@@ -1,5 +1,7 @@
 package dev.toghrul.ember.ui
 
+import androidx.compose.foundation.clickable
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,15 +31,15 @@ private fun shownMillis(session: SessionRecord, now: ClockReading) =
 
 @Composable
 fun FocusStrip(session: SessionRecord, task: TaskRecord, now: ClockReading, open: () -> Unit, toggle: () -> Unit) {
-    Surface(onClick = open, color = EmberColors.Surface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(task.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                Text(if(session.status == SessionStatus.FINISHED) "Finished · Tap to review" else "${if(session.kind == SessionKind.BREAK) "Break" else "Focus"} · ${formatTimer(shownMillis(session, now))}", color = EmberColors.accent(task.accent), fontFamily = FontFamily.Monospace)
-            }
-            if(session.activeSlot != null) TextButton(onClick = toggle) { Text(if(session.status == SessionStatus.PAUSED) "Resume" else "Pause") }
-            else TextButton(onClick = open) { Text("Review") }
+    val hue = if(session.kind == SessionKind.BREAK) Hue.Streak else Hue.Focus
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).glow(hue, 0.8f).clickable(onClick = open)
+        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(task.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Meta(if(session.status == SessionStatus.FINISHED) "Finished · tap to review" else "${if(session.kind == SessionKind.BREAK) "Break" else "Focus"} · ${formatTimer(shownMillis(session, now))}", color = EmberColors.Secondary)
         }
+        if(session.activeSlot != null) RoundIcon(if(session.status == SessionStatus.PAUSED) Lucide.Play else Lucide.Pause, if(session.status == SessionStatus.PAUSED) "Resume" else "Pause", toggle, filled = true)
+        else PillButton("Review", open, icon = Lucide.ChevronRight, filled = true)
     }
 }
 
@@ -61,7 +63,6 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
     val editable = session.kind == SessionKind.FOCUS && !session.reviewed && (session.activeSlot != null || session.status == SessionStatus.FINISHED)
     val dirty = editable && (title != session.title || note != session.note)
     val finished = session.status == SessionStatus.FINISHED
-    val accent = EmberColors.accent(task.accent)
     val stopwatch = session.timingMode == TimingMode.OPEN_STOPWATCH
     var showCheckIn by rememberSaveable(session.id) { mutableStateOf(false) }
     var checkIn by remember(session.id, session.generation) { mutableStateOf(CheckInValues.of(session)) }
@@ -96,23 +97,23 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                     if(workContext.expectedResult.isNotBlank()) Text("Expected: ${workContext.expectedResult}", color = EmberColors.Muted)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if(LocalDensity.current.fontScale < 1.5f) Flame(Modifier.size(56.dp))
-                Box(Modifier.padding(top = 12.dp).fillMaxWidth().widthIn(max = 280.dp), contentAlignment = Alignment.Center) {
-                    // The ring shows real countdown progress only; a stopwatch has no target to fill toward.
-                    if(!stopwatch && session.activeSlot != null && session.durationMs > 0 && LocalDensity.current.fontScale <= 1.3f) {
-                        CircularProgressIndicator(progress = { elapsedMillis(session, now).toFloat() / session.durationMs }, modifier = Modifier.size(260.dp),
-                            color = accent, trackColor = EmberColors.Border, strokeWidth = 8.dp)
+            val hue = if(session.kind == SessionKind.BREAK) Hue.Streak else Hue.Focus
+            val large = LocalDensity.current.fontScale <= 1.3f
+            GlowCard(hue, Modifier.fillMaxWidth().padding(vertical = 20.dp), title = if(session.kind == SessionKind.BREAK) "Break" else if(stopwatch) "Stopwatch" else "Countdown",
+                icon = Lucide.Timer, trailing = { Meta(enumLabel(session.status)) }) {
+                // The ring shows real countdown progress only; a stopwatch has no target to fill toward.
+                val progress = if(!stopwatch && session.activeSlot != null && session.durationMs > 0) elapsedMillis(session, now).toFloat() / session.durationMs else 0f
+                GlowRing(progress, hue, Modifier.fillMaxWidth().widthIn(max = 300.dp).aspectRatio(1f).align(Alignment.CenterHorizontally)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if(large) DotMatrix(formatTimer(shownMillis(session, now)), dot = 6.dp)
+                        else Figure(formatTimer(shownMillis(session, now)), style = MaterialTheme.typography.displaySmall.copy(fontFamily = GeistMono))
+                        Meta(when {
+                            session.activeSlot == null -> "recorded time"
+                            stopwatch -> "elapsed"
+                            else -> "remaining"
+                        }, Modifier.padding(top = 12.dp))
                     }
-                    Text(formatTimer(shownMillis(session, now)), color = accent, fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
-                        fontSize = if(LocalDensity.current.fontScale > 1.3f) 42.sp else 56.sp, fontWeight = FontWeight.Medium)
                 }
-                Text(when {
-                    session.activeSlot == null -> "${enumLabel(session.status)} · recorded time"
-                    stopwatch -> "${enumLabel(session.status)} · elapsed"
-                    else -> "${enumLabel(session.status)} · remaining"
-                }, color = EmberColors.Muted, modifier = Modifier.padding(top = 8.dp))
             }
             if(session.activeSlot != null) {
                 FocusActionButton(
@@ -122,68 +123,113 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                     motionEnabled = motionEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if(session.kind == SessionKind.FOCUS) {
-                    if(session.status == SessionStatus.RUNNING) OutlinedButton(onClick = { command(SessionCommand.Pause(session.id,session.generation,interrupted = true)) {} },
-                        enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Pause as interruption") }
-                    OutlinedButton(onClick = { guard { command(SessionCommand.Finish(session.id,session.generation)) {} } },
-                        enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Finish session") }
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if(session.kind == SessionKind.FOCUS) {
+                        if(session.status == SessionStatus.RUNNING) PillButton(
+                            label = "Pause as interruption",
+                            onClick = { command(SessionCommand.Pause(session.id,session.generation,interrupted = true)) {} },
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Lucide.Pause,
+                            enabled = !saving,
+                        )
+                        PillButton(
+                            label = "Finish session",
+                            onClick = { guard { command(SessionCommand.Finish(session.id,session.generation)) {} } },
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Lucide.Check,
+                            enabled = !saving,
+                        )
+                    }
+                    if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
+                        PillButton(
+                            label = "Stop and save work",
+                            onClick = { guard {
+                                command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) captureWork() }
+                            } },
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Lucide.SquareCheck,
+                            enabled = !saving,
+                        )
+                    }
+                    PillButton(
+                        label = "Cancel session",
+                        onClick = { guard { confirmCancel = true } },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Lucide.X,
+                        enabled = !saving,
+                        destructive = true,
+                    )
                 }
-                TextButton(onClick = { guard { confirmCancel = true } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Cancel session") }
-            }
-            if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
-                if(session.activeSlot != null) OutlinedButton(onClick = { guard {
-                    command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) captureWork() }
-                } }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Stop and save work") }
-                else Button(onClick = { guard(captureWork) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save work / return point") }
+            } else if(session.kind == SessionKind.FOCUS && !task.archived && captureWork != null) {
+                PillButton("Save work / return point", { guard(captureWork) }, Modifier.fillMaxWidth(), icon = Lucide.Check, filled = true, enabled = !saving)
             }
             if(editable && !task.archived) {
-                TextButton(onClick = { showCheckIn = !showCheckIn }, modifier = Modifier.fillMaxWidth()) { Text(if(showCheckIn) "Hide check-in" else "Check-in (optional)") }
-                if(showCheckIn) CheckInEditor(checkIn, { next -> checkIn = next; command(SessionCommand.CheckIn(session.id, next)) {} }, enabled = !saving)
+                Spacer(Modifier.height(10.dp))
+                PillButton(if(showCheckIn) "Hide check-in" else "Check-in (optional)", { showCheckIn = !showCheckIn }, Modifier.fillMaxWidth(), icon = Lucide.SlidersHorizontal)
+                if(showCheckIn) PlainCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    CheckInEditor(checkIn, { next -> checkIn = next; command(SessionCommand.CheckIn(session.id, next)) {} }, enabled = !saving)
+                }
             } else if(session.kind == SessionKind.FOCUS && session.activeSlot == null) {
                 SectionTitle("Check-in")
-                Text(checkInSummary(session), color = EmberColors.Muted)
+                PlainCard(Modifier.fillMaxWidth()) { Text(checkInSummary(session), color = EmberColors.Secondary, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) }
             }
             if (session.kind == SessionKind.FOCUS && !session.reviewed && (session.activeSlot != null || finished)) nextStepControls?.invoke()
             if(editable) {
                 SectionTitle("Notebook", "Optional")
-                if(staleNote) {
-                    Text("This note changed elsewhere. Reload it before saving your draft.", color = EmberColors.Gold)
-                    TextButton(onClick = { title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note }) { Text("Reload saved note") }
+                PlainCard(Modifier.fillMaxWidth()) {
+                    if(staleNote) {
+                        Text("This note changed elsewhere. Reload it before saving your draft.", color = EmberColors.Gold)
+                        PillButton("Reload saved note", { title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note }, icon = Lucide.RefreshCw)
+                    }
+                    Text("Saved with this task. Add a topic now and return to it later.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(title, { if(it.length <= 120) title = it }, label = { Text("Topic title (optional)") },
+                        placeholder = { Text("Gradient descent") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                    OutlinedTextField(note, { if(it.length <= 2000) note = it }, label = { Text("Session note (optional)") },
+                        placeholder = { Text("Learned…\nBlocked by…\nNext step…") }, modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !saving,
+                        supportingText = { Text("${note.length} / 2,000 · ${if(dirty) "Unsaved changes" else "Saved"}") })
+                    PillButton(if(saving) "Saving…" else "Save to notebook", { save() }, Modifier.fillMaxWidth(), icon = Lucide.Check, enabled = dirty && !saving && !staleNote)
                 }
-                Text("Saved with this task. Add a topic now and return to it later.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(title, { if(it.length <= 120) title = it }, label = { Text("Topic title (optional)") },
-                    placeholder = { Text("Gradient descent") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true, enabled = !saving)
-                OutlinedTextField(note, { if(it.length <= 2000) note = it }, label = { Text("Session note (optional)") },
-                    placeholder = { Text("Learned…\nBlocked by…\nNext step…") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 4, enabled = !saving,
-                    supportingText = { Text("${note.length} / 2,000 · ${if(dirty) "Unsaved changes" else "Saved"}") })
-                OutlinedButton(onClick = { save() }, enabled = dirty && !saving && !staleNote, modifier = Modifier.fillMaxWidth()) { Text(if(saving) "Saving…" else "Save to notebook") }
             } else if(session.title.isNotBlank() || session.note.isNotBlank()) {
                 SectionTitle("Notebook")
-                if(session.title.isNotBlank()) Text(session.title, style = MaterialTheme.typography.titleLarge)
-                if(session.note.isNotBlank()) Text(session.note, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                PlainCard(Modifier.fillMaxWidth()) {
+                    if(session.title.isNotBlank()) Text(session.title, style = MaterialTheme.typography.titleLarge)
+                    if(session.note.isNotBlank()) Text(session.note, style = MaterialTheme.typography.bodyLarge, color = EmberColors.Secondary)
+                }
             }
             if(finished && !session.reviewed) {
-                if(session.kind == SessionKind.FOCUS && !task.archived) {
-                    Button(onClick = { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 52.dp)) { Text("Complete task today") }
-                    Text("This credits today once. The session alone doesn't change your streak.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(16.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if(session.kind == SessionKind.FOCUS && !task.archived) {
+                        PillButton("Complete task today", { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } },
+                            Modifier.fillMaxWidth(), icon = Lucide.Check, filled = true, enabled = !saving)
+                        Meta("This credits today once. The session alone doesn't change your streak.")
+                    }
+                    PillButton(if(session.kind == SessionKind.BREAK) "Close break" else "Close without check-in",
+                        { guard { command(SessionCommand.Review(session.id,false)) { success -> if(success) back() } } },
+                        Modifier.fillMaxWidth(), icon = Lucide.X, enabled = !saving)
                 }
-                OutlinedButton(onClick = { guard { command(SessionCommand.Review(session.id,false)) { success -> if(success) back() } } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if(session.kind == SessionKind.BREAK) "Close break" else "Close without check-in") }
             }
             if(finished && session.kind == SessionKind.FOCUS && !task.archived) {
-                TextButton(onClick = { guard { startBreak() } }, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Take a 10-minute break") }
+                Spacer(Modifier.height(8.dp))
+                PillButton("Take a 10-minute break", { guard { startBreak() } }, Modifier.fillMaxWidth(), icon = Lucide.Coffee, enabled = !saving)
             }
             if(finished && session.kind == SessionKind.BREAK && !task.archived) {
-                Button(onClick = startFocus, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start another focus session") }
+                Spacer(Modifier.height(8.dp))
+                PillButton("Start another focus session", startFocus, Modifier.fillMaxWidth(), icon = Lucide.Play, filled = true)
             }
             Spacer(Modifier.height(32.dp))
         }
     }
     if(confirmCancel) AlertDialog(onDismissRequest = { confirmCancel = false }, title = { Text("Cancel this session?") },
         text = { Text("Elapsed work and saved notebook notes stay in history. No streak credit is added.") },
-        confirmButton = { TextButton(onClick = { confirmCancel = false; command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) back() } }) { Text("Cancel session") } },
-        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Keep working") } })
+        confirmButton = { PillButton("Cancel session", { confirmCancel = false; command(SessionCommand.Cancel(session.id,session.generation)) { success -> if(success) back() } }, filled = true, destructive = true) },
+        dismissButton = { PillButton("Keep working", { confirmCancel = false }) })
     if(pending != null) AlertDialog(onDismissRequest = { if(!saving) pending = null }, title = { Text("Save your notebook changes?") },
         text = { Text("Your title and note have unsaved changes.") },
-        confirmButton = { TextButton(enabled = !saving && !staleNote,onClick = { val next = pending!!; save { pending = null; next() } }) { Text(if(saving) "Saving…" else "Save and continue") } },
-        dismissButton = { Column { TextButton(enabled = !saving,onClick = { pending = null }) { Text("Keep editing") }; TextButton(enabled = !saving,onClick = { val next = pending!!; title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note; pending = null; next() }) { Text("Discard changes") } } })
+        confirmButton = { PillButton(if(saving) "Saving…" else "Save and continue", { val next = pending!!; save { pending = null; next() } }, enabled = !saving && !staleNote, filled = true) },
+        dismissButton = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Keep editing", { pending = null }, enabled = !saving)
+            PillButton("Discard changes", { val next = pending!!; title = session.title; note = session.note; baseTitle = session.title; baseNote = session.note; pending = null; next() }, enabled = !saving, destructive = true)
+        } })
 }

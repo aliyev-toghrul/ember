@@ -29,7 +29,7 @@ fun RecordedTimeCard(state: EmberState) {
     }
     val day = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
     val figures = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-    GrowthCard("Recorded focus time") {
+    GlowCard(Hue.Focus, Modifier.fillMaxWidth(), title = "Recorded focus time", icon = Lucide.Clock) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TimeRange.entries.forEach { option -> FilterChip(selected = range == option, onClick = { range = option }, label = { Text(enumLabel(option)) }) }
         }
@@ -40,7 +40,7 @@ fun RecordedTimeCard(state: EmberState) {
         if (summary.days.size > 1) {
             val peak = summary.days.maxOf { it.activeMs ?: 0 }.coerceAtLeast(1)
             val recorded = summary.days.count { it.activeMs != null }
-            val bar = EmberColors.Orange
+            val bar = EmberColors.Text
             val gap = EmberColors.Muted
             Canvas(Modifier.fillMaxWidth().height(96.dp).semantics {
                 contentDescription = "Daily recorded time. $recorded of ${summary.days.size} days have a record."
@@ -78,7 +78,7 @@ fun PracticePoolCard(state: EmberState) {
     val context = LocalContext.current
     val pools = remember(state.sessions) { practicePools(state.sessions, androidClock(context)) }
     val figures = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-    GrowthCard("Practice pool · 10,000 h reference") {
+    GlowCard(Hue.Practice, Modifier.fillMaxWidth(), title = "Practice pool · 10,000 h reference", icon = Lucide.Hourglass) {
         if (pools.isEmpty()) Text("No focus time recorded yet.", color = EmberColors.Muted)
         pools.take(8).forEach { pool ->
             val name = state.tasks.firstOrNull { it.id == pool.taskId }?.name ?: "Removed task"
@@ -89,8 +89,9 @@ fun PracticePoolCard(state: EmberState) {
                     Text(name, Modifier.weight(1f))
                     Text(String.format(Locale.ENGLISH, "%,.1f h", pool.hours), style = figures)
                 }
-                LinearProgressIndicator(progress = { pool.shareOfPool.toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    color = EmberColors.Orange, trackColor = EmberColors.Raised)
+                // One dot per hour of the current 100-hour block; the share of 10,000 h is in the line below.
+                DotGrid((pool.hours % 100).toInt(), 100, 20, EmberColors.Text, Modifier.padding(vertical = 6.dp),
+                    description = "${(pool.hours % 100).toInt()} of 100 hours in the current block")
                 Text("n = ${pool.sessions} sessions · ${String.format(Locale.ENGLISH, "%.2f", pool.shareOfPool * 100)}% of 10,000 h",
                     style = figures, color = EmberColors.Muted)
             }

@@ -78,7 +78,7 @@ class UsageMigrationTest {
             }
             old.version = 4
         }
-        var db = Room.databaseBuilder(context,EmberDatabase::class.java,name).addMigrations(MIGRATION_4_5, MIGRATION_5_6).build()
+        var db = Room.databaseBuilder(context,EmberDatabase::class.java,name).addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         val expected = before.copy(
             version = CURRENT_BACKUP_VERSION,
             sessions = before.sessions.map {

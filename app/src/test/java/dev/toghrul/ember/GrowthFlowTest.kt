@@ -54,16 +54,16 @@ class GrowthFlowTest {
         val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
         activity=controller.get(); model=ViewModelProvider(activity)[EmberViewModel::class.java]
         try {
-            await("Today") { has("Continue ML practice") && !model.state.value.loading }
+            scrollUntil("Today") { has("Pick up · ML practice") && !model.state.value.loading }
             click("Progress")
-            await("Progress") { has("Add a roadmap (optional)") }
-            click("Add a roadmap (optional)"); click("ML practice")
+            scrollUntil("Progress") { has("Add a roadmap (optional)") }
+            click("Add a roadmap (optional)"); scrollUntil("Task picker") { has("ML practice") }; click("ML practice")
             await("Roadmap form") { has("Create roadmap") }
             field("Outcome","Build a reliable baseline")
             field("Milestone","Participant split")
             field("Done means","No participant overlap")
             click("Save roadmap")
-            await("Roadmap saved") { model.state.value.growth.outcomes.size == 1 && has("Open roadmap") }
+            scrollUntil("Roadmap saved") { model.state.value.growth.outcomes.size == 1 && has("Open roadmap") }
             click("Open roadmap")
             await("Milestone selected") { has("Continue focus") }
             capture("v04-roadmap")
@@ -123,13 +123,13 @@ class GrowthFlowTest {
             await("Attempt saved") { model.state.value.growth.attempts.size == 1 && has("Library") }
             assertTrue(model.state.value.completions.isEmpty())
             click("Today")
-            await("Continue uses saved next step") { has("Inspect repeated IDs in split.py") }
+            scrollUntil("Continue uses saved next step") { has("Inspect repeated IDs in split.py") }
             capture("v04-today")
             capture("v04-today-small",640,1280)
             capture("v04-today-landscape",1704,786)
             // A fresh composition must find the same persisted return point and work.
             controller.recreate(); activity=controller.get(); model=ViewModelProvider(activity)[EmberViewModel::class.java]
-            await("Recreated Today") { has("Inspect repeated IDs in split.py") }
+            scrollUntil("Recreated Today") { has("Inspect repeated IDs in split.py") }
             click("Previous work")
             await("Saved work after recreation") { has("Split experiment") && has("Loaded CSV without help") }
             assertEquals(sessionId,model.state.value.growth.work.single().sessionId)
@@ -169,6 +169,23 @@ class GrowthFlowTest {
         fun labelled(n:SemanticsNode):Boolean = n.config.getOrNull(SemanticsProperties.Text)?.any { it.text==label }==true || n.children.any(::labelled)
         val node=nodes().first { n -> n.config.getOrNull(SemanticsActions.SetText)!=null && labelled(n) }
         assertTrue(node.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(value)));pump()
+    }
+    private fun scrollUntil(label:String, condition:()->Boolean) {
+        val end=System.nanoTime()+15_000_000_000L
+        var idx=0
+        while(System.nanoTime()<end) {
+            pump()
+            if(condition()) return
+            val list=nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }
+            if(list!=null) {
+                runCatching { list.config[SemanticsActions.ScrollToIndex].action!!.invoke(idx) }
+                idx=(idx+2)%12
+            }
+            Thread.sleep(10)
+        }
+        capture("v04-failed")
+        println("MODEL STATE: ${model.state.value}")
+        assertTrue("$label. Visible: "+nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString { it.text },condition())
     }
     private fun await(label:String, condition:()->Boolean) {
         val end=System.nanoTime()+15_000_000_000L

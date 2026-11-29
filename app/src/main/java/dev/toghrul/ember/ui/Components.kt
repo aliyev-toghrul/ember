@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +15,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,27 +51,12 @@ fun Flame(modifier: Modifier = Modifier, bright: Boolean = true) {
 }
 
 @Composable
-fun BarMark(modifier: Modifier = Modifier) {
-    val color = LocalContentColor.current
-    Canvas(modifier.size(24.dp)) {
-        val w = size.width
-        listOf(0.42f, 0.78f, 0.58f).forEachIndexed { i, h ->
-            drawRoundRect(color, Offset(w * (0.12f + i * 0.29f), size.height * (1 - h)),
-                androidx.compose.ui.geometry.Size(w * 0.18f, size.height * h), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-        }
-    }
-}
-
-@Composable
 fun ScreenHeader(title: String, subtitle: String? = null, back: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) {
-            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Spacer(Modifier.width(4.dp))
-        }
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (back != null) RoundIcon(Lucide.ArrowLeft, "Back", back)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineMedium)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
+            if (subtitle != null) Meta(subtitle)
         }
         trailing()
     }
@@ -82,17 +64,18 @@ fun ScreenHeader(title: String, subtitle: String? = null, back: (() -> Unit)? = 
 
 @Composable
 fun SectionTitle(title: String, trailing: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelSmall, color = EmberColors.Muted)
+        if (trailing != null) Meta(trailing)
     }
 }
 
 @Composable
 fun StatValue(value: Int, label: String, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(value.toString(), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
-        Text(label, color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(value.toString(), fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 28.sp,
+            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
+        Meta(label)
     }
 }
 
@@ -107,13 +90,12 @@ fun ActivityHeatmap(dates: Set<LocalDate>, today: LocalDate) {
                     repeat(7) { day ->
                         val date = start.plusDays((week * 7 + day).toLong())
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(
-                            if (date in dates) EmberColors.Orange else EmberColors.Raised, RoundedCornerShape(3.dp)))
+                            if (date in dates) EmberColors.Orange else EmberColors.Raised, RoundedCornerShape(4.dp)))
                     }
                 }
             }
         }
-        Text("$count completed days in the last 12 weeks", Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.bodyMedium, color = EmberColors.Muted)
+        Meta("$count completed days in the last 12 weeks", Modifier.padding(top = 12.dp))
     }
 }
 
@@ -123,8 +105,8 @@ val taskSymbols = listOf("</>", "ML", "λ", "{ }", "Σ", ">_")
 
 @Composable
 fun TaskSymbol(index: Int, accent: Color, modifier: Modifier = Modifier) {
-    Box(modifier.size(40.dp).background(accent.copy(alpha = 0.10f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-        Text(taskSymbols.getOrElse(index) { "</>" }, color = accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Box(modifier.size(40.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Text(taskSymbols.getOrElse(index) { "</>" }, color = accent, fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 13.sp)
     }
 }
 
@@ -135,18 +117,18 @@ fun TaskSymbol(index: Int, accent: Color, modifier: Modifier = Modifier) {
 @Composable
 fun TickRulerStepper(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit,
                      modifier: Modifier = Modifier, step: Int = 1, startAt: Int = (range.first + range.last) / 2, enabled: Boolean = true) {
-    Column(modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { onChange(value?.let { (it - step).coerceIn(range) } ?: startAt) }, enabled = enabled && value != range.first,
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Lower $label" }) { Text("−") }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoundIcon(Lucide.Minus, "Lower $label", { onChange(value?.let { (it - step).coerceIn(range) } ?: startAt) },
+                enabled = enabled && value != range.first)
             Text(value?.toString() ?: "Not recorded", modifier = Modifier.weight(1f).semantics { contentDescription = "$label: ${value ?: "not recorded"}" },
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 color = if (value == null) EmberColors.Muted else EmberColors.Text)
-            OutlinedButton(onClick = { onChange(value?.let { (it + step).coerceIn(range) } ?: startAt) }, enabled = enabled && value != range.last,
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Raise $label" }) { Text("+") }
-            TextButton(onClick = { onChange(null) }, enabled = enabled && value != null,
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Skip $label" }) { Text("Skip") }
+            RoundIcon(Lucide.Plus, "Raise $label", { onChange(value?.let { (it + step).coerceIn(range) } ?: startAt) },
+                enabled = enabled && value != range.last)
+            PillButton("Skip", { onChange(null) }, enabled = enabled && value != null,
+                modifier = Modifier.semantics { contentDescription = "Skip $label" })
         }
     }
 }

@@ -199,7 +199,9 @@ class DataLifecycleManager(
                 dao.googleTaskLists().size +
                 dao.syncStates().size +
                 dao.experimentConfigs().size +
-                dao.dailyCheckins().size
+                dao.dailyCheckins().size +
+                dao.readingGoals().size +
+                dao.readingLogs().size
             DeleteVerificationResult(
                 coreRowsRemaining = remainingCore,
                 usageWindowRowsRemaining = usageDao.allWindows().size,

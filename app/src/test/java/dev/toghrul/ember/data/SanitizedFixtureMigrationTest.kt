@@ -33,8 +33,8 @@ class SanitizedFixtureMigrationTest {
         return target
     }
 
-    private fun expectedV6IdentityHash(): String =
-        Json.parseToJsonElement(File("schemas/dev.toghrul.ember.data.EmberDatabase/6.json").readText())
+    private fun expectedCurrentIdentityHash(): String =
+        Json.parseToJsonElement(File("schemas/dev.toghrul.ember.data.EmberDatabase/7.json").readText())
             .jsonObject["database"]!!
             .jsonObject["identityHash"]!!
             .jsonPrimitive
@@ -46,7 +46,7 @@ class SanitizedFixtureMigrationTest {
         copyFixtureToDbPath(context, "fixtures/before_0_5_0_v4_sanitized.db", name)
 
         var db = Room.databaseBuilder(context, EmberDatabase::class.java, name)
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
         try {
             val snapshot = db.dao().snapshot()
@@ -103,11 +103,11 @@ class SanitizedFixtureMigrationTest {
             }
             raw.query("PRAGMA user_version").use { c ->
                 assertTrue(c.moveToFirst())
-                assertEquals(6, c.getInt(0))
+                assertEquals(7, c.getInt(0))
             }
             raw.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { c ->
                 assertTrue(c.moveToFirst())
-                assertEquals(expectedV6IdentityHash(), c.getString(0))
+                assertEquals(expectedCurrentIdentityHash(), c.getString(0))
             }
 
             db.close()
@@ -125,7 +125,7 @@ class SanitizedFixtureMigrationTest {
         copyFixtureToDbPath(context, "fixtures/after_0_5_0_v5_sanitized.db", name)
 
         val db = Room.databaseBuilder(context, EmberDatabase::class.java, name)
-            .addMigrations(MIGRATION_5_6)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
             .build()
         try {
             val snapshot = db.dao().snapshot()
@@ -156,11 +156,11 @@ class SanitizedFixtureMigrationTest {
             }
             raw.query("PRAGMA user_version").use { c ->
                 assertTrue(c.moveToFirst())
-                assertEquals(6, c.getInt(0))
+                assertEquals(7, c.getInt(0))
             }
             raw.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { c ->
                 assertTrue(c.moveToFirst())
-                assertEquals(expectedV6IdentityHash(), c.getString(0))
+                assertEquals(expectedCurrentIdentityHash(), c.getString(0))
             }
         } finally {
             db.close()
@@ -181,7 +181,7 @@ class SanitizedFixtureMigrationTest {
         }
 
         val db = Room.databaseBuilder(context, EmberDatabase::class.java, name)
-            .addMigrations(failingMigration)
+            .addMigrations(failingMigration, MIGRATION_6_7)
             .build()
         try {
             var threw = false

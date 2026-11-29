@@ -46,20 +46,23 @@ class UsageIndependenceTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         activity = controller.get(); model = ViewModelProvider(activity)[EmberViewModel::class.java]
         try {
-            await("Habits without usage permission") { has("Complete today") }
-            click("Complete today")
+            scrollUntil("Habits without usage permission") { hasAny("Complete Read a page today") }
+            clickAny("Complete Read a page today")
             await("Explicit habit completion") { model.state.value.completions.any { it.taskId == "independent" } }
-            click("Settings")
-            await("Separate usage controls") { has("Phone activity") && has("Manage Usage Access") }
+            scrollToTop()
+            await("Settings header visible") { hasAny("Settings") }
+            clickAny("Settings")
+            scrollUntil("Separate usage controls") { has("Phone activity") && has("Manage Usage Access") }
             assertTrue(has("Stop collection"))
             click("Stop collection")
             await("Stop persists") { has("Enable collection") }
             assertFalse(runBlocking { store.db.usageDao().localSource()!! }.enabled)
             activity.onBackPressedDispatcher.onBackPressed(); pump()
-            click("Focus")
+            scrollUntil("Focus button visible") { hasAny("Focus on Read a page") }
+            clickAny("Focus on Read a page")
             await("Focus preparation without tracking") { has("Before you start") }
             activity.onBackPressedDispatcher.onBackPressed(); pump(); click("Progress")
-            await("Progress without tracking") { has("Add a roadmap (optional)") }
+            scrollUntil("Progress without tracking") { has("Add a roadmap (optional)") }
             click("Recall")
             await("Recall without tracking") { has("Library") }
         } finally { controller.pause().stop().destroy() }
@@ -84,9 +87,40 @@ class UsageIndependenceTest {
         return root(view)?.let { descend(it.semanticsOwner.unmergedRootSemanticsNode) }.orEmpty()
     }
     private fun has(text:String)=nodes().any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text==text } == true }
+    private fun hasAny(label:String)=nodes().any {
+        it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text==label } == true ||
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d==label } == true
+    }
     private fun textNode(text:String)=nodes().first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text==text } == true }
     private fun clickable(n:SemanticsNode):SemanticsNode=if(n.config.getOrNull(SemanticsActions.OnClick)?.action!=null)n else clickable(requireNotNull(n.parent))
     private fun click(text:String) { val target=nodes().filter { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text==text }==true }.firstNotNullOf { n -> generateSequence(n) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsActions.OnClick)?.action!=null } };assertTrue(target.config[SemanticsActions.OnClick].action!!.invoke()); pump() }
+    private fun clickAny(label:String) {
+        val target=nodes().filter {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text==label }==true ||
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d==label }==true
+        }.firstNotNullOf { n -> generateSequence(n) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsActions.OnClick)?.action!=null } }
+        assertTrue(target.config[SemanticsActions.OnClick].action!!.invoke()); pump()
+    }
+    private fun scrollToTop() {
+        nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }?.let {
+            runCatching { it.config[SemanticsActions.ScrollToIndex].action!!.invoke(0) }; pump()
+        }
+    }
+    private fun scrollUntil(label:String, condition:()->Boolean) {
+        val end=System.nanoTime()+15_000_000_000L
+        var idx=0
+        while(System.nanoTime()<end) {
+            pump(); if(condition()) return
+            nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }?.let {
+                runCatching { it.config[SemanticsActions.ScrollToIndex].action!!.invoke(idx) }
+                idx=(idx+2)%12
+            }
+            Thread.sleep(10)
+        }
+        capture("v04-failed")
+        println("MODEL STATE: ${model.state.value}")
+        assertTrue("$label. Visible: "+nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString { it.text },condition())
+    }
     private fun field(label:String,value:String) {
         fun labelled(n:SemanticsNode):Boolean = n.config.getOrNull(SemanticsProperties.Text)?.any { it.text==label }==true || n.children.any(::labelled)
         val node=nodes().first { n -> n.config.getOrNull(SemanticsActions.SetText)!=null && labelled(n) }

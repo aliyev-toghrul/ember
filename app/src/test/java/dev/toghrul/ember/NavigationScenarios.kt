@@ -52,14 +52,14 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
     private fun nextNewTaskStartsWithAnEmptyFormAfterCreatingOne() {
         fresh("new-task")
         run {
-            await(activity, "Dashboard loaded") { hasText(activity, "New task") && !ViewModelProvider(activity)[EmberViewModel::class.java].state.value.loading }
-            clickText(activity, "New task")
+            scrollUntil(activity, "Dashboard loaded") { hasAny(activity, "New task") && !ViewModelProvider(activity)[EmberViewModel::class.java].state.value.loading }
+            clickAny(activity, "New task")
             await(activity, "Task editor opened") { hasText(activity, "A new commitment") }
             editFields(activity).first().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("First commitment"))
             pump(activity)
             clickText(activity, "Create task")
-            await(activity, "Created task returns to dashboard") { hasText(activity, "Your tasks") && hasText(activity, "First commitment") }
-            clickText(activity, "New task")
+            scrollUntil(activity, "Created task returns to dashboard") { hasText(activity, "Tasks") && hasText(activity, "First commitment") }
+            clickAny(activity, "New task")
             await(activity, "Second editor opened") { hasText(activity, "A new commitment") }
             val fields = editFields(activity)
             assertEquals("A new task must not inherit the previous task name", "", fields[0].config[SemanticsProperties.EditableText].text)
@@ -76,14 +76,14 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
         }
         fresh("notification")
         run {
-            await(activity, "Dashboard loaded") { hasText(activity, "Your tasks") }
+            await(activity, "Dashboard loaded") { hasText(activity, "Today") }
             controller.newIntent(Intent().putExtra("taskId", "a"))
             await(activity, "First task opened") { hasText(activity, "Task details") && hasText(activity, "Reading") }
             controller.newIntent(Intent().putExtra("taskId", "b"))
             await(activity, "Second task opened from notification") { hasText(activity, "Task details") && hasText(activity, "Coding") }
             val back = nodes(activity).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true }
             clickable(back).config[SemanticsActions.OnClick].action!!.invoke()
-            await(activity, "Back must return to dashboard, not stay on task details") { hasText(activity, "Your tasks") }
+            await(activity, "Back must return to dashboard, not stay on task details") { hasText(activity, "Today") && !hasText(activity, "Task details") }
         }
     }
 
@@ -105,7 +105,7 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
             fresh("daily-note")
             app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
             run {
-                await(activity, "Dashboard loaded") { hasText(activity, "Your tasks") }
+                await(activity, "Dashboard loaded") { hasText(activity, "Today") }
                 controller.newIntent(Intent().putExtra("taskId", "a"))
                 await(activity, "Yesterday's detail loaded") { editFields(activity).isNotEmpty() }
                 assertEquals("Yesterday's note", editFields(activity).single().config[SemanticsProperties.EditableText].text)
@@ -113,14 +113,14 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
                 pump(activity)
                 val back = nodes(activity).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true }
                 clickable(back).config[SemanticsActions.OnClick].action!!.invoke()
-                await(activity, "Back to dashboard") { hasText(activity, "Your tasks") }
+                await(activity, "Back to dashboard") { hasText(activity, "Today") && !hasText(activity, "Task details") }
                 controller.newIntent(Intent().putExtra("taskId", "a"))
                 await(activity, "Reopened on the same day") { editFields(activity).isNotEmpty() }
                 assertEquals("Same-day drafts should survive navigation", "Unfinished draft",
                     editFields(activity).single().config[SemanticsProperties.EditableText].text)
                 val sameDayBack = nodes(activity).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true }
                 clickable(sameDayBack).config[SemanticsActions.OnClick].action!!.invoke()
-                await(activity, "Back before local day changes") { hasText(activity, "Your tasks") }
+                await(activity, "Back before local day changes") { hasText(activity, "Today") && !hasText(activity, "Task details") }
                 TimeZone.setDefault(TimeZone.getTimeZone("GMT+14:00"))
                 app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
                 val model = ViewModelProvider(activity)[EmberViewModel::class.java]
@@ -227,14 +227,14 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
             fresh("streak-rollover")
             app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
             val model = ViewModelProvider(activity)[EmberViewModel::class.java]
-            await(activity, "Both task cards are visible on the original day") {
+            scrollUntil(activity, "Both task cards are visible on the original day") {
                 model.state.value.today == oldDay && hasText(activity, "Missed habit") && hasText(activity, "Continuing habit")
             }
-            assertTrue(cardTexts("Missed habit").any { it.startsWith("4 day streak") })
+            assertTrue(cardTexts("Missed habit").any { it.startsWith("4d streak") })
             TimeZone.setDefault(TimeZone.getTimeZone("GMT+14:00"))
             app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
             await(activity, "Only the missed task card resets after the day changes") {
-                model.state.value.today == newDay && cardTexts("Missed habit").any { it.startsWith("0 day streak") } && cardTexts("Continuing habit").any { it.startsWith("5 day streak") }
+                model.state.value.today == newDay && cardTexts("Missed habit").any { it.startsWith("0d streak") } && cardTexts("Continuing habit").any { it.startsWith("5d streak") }
             }
             controller.newIntent(Intent().putExtra("taskId", "missed"))
             await(activity, "Task detail also shows a zero current streak") { hasText(activity, "Task details") && hasText(activity, "00") }
@@ -251,8 +251,24 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
         val label = nodes(activity).first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == name } == true }
         fun texts(node: SemanticsNode): List<String> = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.children.flatMap { texts(it) }
         var ancestor = label
-        while (ancestor.parent != null && texts(ancestor).none { it.contains("day streak") }) ancestor = ancestor.parent!!
+        while (ancestor.parent != null && texts(ancestor).none { it.contains("d streak") }) ancestor = ancestor.parent!!
         return texts(ancestor)
+    }
+
+    private fun scrollUntil(activity: MainActivity, description: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        var idx = 0
+        do {
+            pump(activity)
+            if (condition()) return
+            nodes(activity).firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action != null }?.let {
+                runCatching { it.config[SemanticsActions.ScrollToIndex].action!!.invoke(idx) }
+                idx = (idx + 2) % 12
+            }
+            Thread.sleep(10)
+        } while (System.nanoTime() < deadline)
+        val visible = nodes(activity).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString { it.text }
+        assertTrue("$description. Visible: $visible", condition())
     }
 
     private fun await(activity: MainActivity, description: String, condition: () -> Boolean) {
@@ -278,12 +294,26 @@ class NavigationScenarios(private val controller: ActivityController<MainActivit
         it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true
     }
 
+    private fun hasAny(activity: MainActivity, label: String) = nodes(activity).any {
+        it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == label } == true ||
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d == label } == true
+    }
+
     private fun clickable(node: SemanticsNode): SemanticsNode =
         if (node.config.getOrNull(SemanticsActions.OnClick)?.action != null) node else clickable(requireNotNull(node.parent))
 
     private fun clickText(activity: MainActivity, text: String) {
         val label = nodes(activity).first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true }
         assertTrue(clickable(label).config[SemanticsActions.OnClick].action!!.invoke())
+        pump(activity)
+    }
+
+    private fun clickAny(activity: MainActivity, label: String) {
+        val node = nodes(activity).first {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == label } == true ||
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d == label } == true
+        }
+        assertTrue(clickable(node).config[SemanticsActions.OnClick].action!!.invoke())
         pump(activity)
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,39 +84,35 @@ fun AnalyticsScreen(
     val windowLabel = if (report.firstDate == report.lastDate) dayFmt.format(report.firstDate)
     else "${dayFmt.format(report.firstDate)} – ${dayFmt.format(report.lastDate)}"
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            ScreenHeader(
-                title = "Analytics",
-                trailing = {
-                    TextButton(onClick = openPlanner) { Text("Plan next") }
-                },
-            )
-            // Segmented Today | Week | Month switcher
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TimeRange.entries.forEach { opt ->
-                    FilterChip(
-                        selected = range == opt,
-                        onClick = { range = opt },
-                        label = { Text(enumLabel(opt)) },
-                    )
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val stacked = maxWidth < 340.dp || fontScale >= 1.5f
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                ScreenHeader(
+                    title = "Analytics",
+                    subtitle = windowLabel,
+                    trailing = {
+                        RoundIcon(Lucide.ListTodo, "Plan next", openPlanner)
+                        RoundIcon(Lucide.Calendar, "Open calendar", openCalendar)
+                    },
+                )
+                PillToggle(TimeRange.entries, range, ::enumLabel, { range = it })
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AnalyticsSection.entries.forEach { tab ->
+                        FilterChip(
+                            selected = section == tab,
+                            onClick = { section = tab },
+                            label = { Text(tab.label) },
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AnalyticsSection.entries.forEach { tab ->
-                    FilterChip(
-                        selected = section == tab,
-                        onClick = { section = tab },
-                        label = { Text(tab.label) },
-                    )
-                }
-            }
-        }
 
         when (section) {
             AnalyticsSection.OVERVIEW -> {
@@ -165,35 +162,57 @@ fun AnalyticsScreen(
                 }
 
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BentoCard(
-                            title = "Focus (1–5)",
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            SummaryHeadline(report.focusAndDifficulty.focusSummary, unit = "/5")
+                    if (stacked) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BentoCard(title = "Focus (1–5)") {
+                                SummaryHeadline(report.focusAndDifficulty.focusSummary, unit = "/5")
+                            }
+                            BentoCard(title = "Start energy") {
+                                SummaryHeadline(report.energy.startingEnergy, unit = "/5")
+                            }
                         }
-                        BentoCard(
-                            title = "Start energy",
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            SummaryHeadline(report.energy.startingEnergy, unit = "/5")
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BentoCard(
+                                title = "Focus (1–5)",
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                SummaryHeadline(report.focusAndDifficulty.focusSummary, unit = "/5")
+                            }
+                            BentoCard(
+                                title = "Start energy",
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                SummaryHeadline(report.energy.startingEnergy, unit = "/5")
+                            }
                         }
                     }
                 }
 
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BentoCard(
-                            title = "Planned vs actual",
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            SummaryHeadline(report.plannedVsActual.signedErrorMinutes, unit = "m", signed = true)
+                    if (stacked) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BentoCard(title = "Planned vs actual") {
+                                SummaryHeadline(report.plannedVsActual.signedErrorMinutes, unit = "m", signed = true)
+                            }
+                            BentoCard(title = "Phone exposure") {
+                                SummaryHeadline(report.phoneExposure.exposureMinutes, unit = "m")
+                            }
                         }
-                        BentoCard(
-                            title = "Phone exposure",
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            SummaryHeadline(report.phoneExposure.exposureMinutes, unit = "m")
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BentoCard(
+                                title = "Planned vs actual",
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                SummaryHeadline(report.plannedVsActual.signedErrorMinutes, unit = "m", signed = true)
+                            }
+                            BentoCard(
+                                title = "Phone exposure",
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                SummaryHeadline(report.phoneExposure.exposureMinutes, unit = "m")
+                            }
                         }
                     }
                 }
@@ -209,7 +228,7 @@ fun AnalyticsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = EmberColors.Muted,
                         )
-                        TextButton(onClick = openCalendar) { Text("Open calendar & daily breakdown") }
+                        PillButton("Open calendar & daily breakdown", openCalendar, icon = Lucide.Calendar)
                     }
                 }
             }
@@ -374,20 +393,28 @@ fun AnalyticsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         if (config == null || config.status != ExperimentStatus.ACTIVE) {
-                            Button(
+                            PillButton(
+                                label = "Start 30-day observational window",
                                 onClick = { model.startExperiment(state.today) },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Start 30-day observational window") }
+                                icon = Lucide.Play,
+                                filled = true,
+                            )
                         } else {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (config.extensionCount < 3) {
-                                    OutlinedButton(
+                                    PillButton(
+                                        label = "Extend +14 days (${config.extensionCount}/3)",
                                         onClick = { model.extendExperiment(config, "Extend +14d for sample adequacy") },
-                                    ) { Text("Extend +14 days (${config.extensionCount}/3)") }
+                                        icon = Lucide.Plus,
+                                    )
                                 }
-                                TextButton(onClick = { model.stopExperiment(config, "Closed by user") }) {
-                                    Text("Stop window")
-                                }
+                                PillButton(
+                                    label = "Stop window",
+                                    onClick = { model.stopExperiment(config, "Closed by user") },
+                                    icon = Lucide.X,
+                                    destructive = true,
+                                )
                             }
                         }
                     }
@@ -418,6 +445,7 @@ fun AnalyticsScreen(
                     AskEmberPanel(state = state, usageState = usageState)
                 }
             }
+        }
         }
     }
 }
@@ -453,9 +481,9 @@ private fun AskEmberPanel(state: EmberState, usageState: UsagePanelState?) {
                 singleLine = true,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { submit(query) }, enabled = query.isNotBlank()) { Text("Ask") }
+                PillButton("Ask", { submit(query) }, icon = Lucide.ChevronRight, filled = true, enabled = query.isNotBlank())
                 if (history.isNotEmpty()) {
-                    TextButton(onClick = { history = emptyList() }) { Text("Clear") }
+                    PillButton("Clear", { history = emptyList() }, icon = Lucide.Trash)
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -490,15 +518,11 @@ internal fun BentoCard(
     trailing: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = EmberColors.Surface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, EmberColors.Border),
-    ) {
+    val hue = bentoHue(title)
+    Box(modifier.fillMaxWidth().glow(hue, if (hue == Hue.Neutral) 0.6f else 0.75f)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary, modifier = Modifier.weight(1f))
                 if (trailing != null) {
                     Text(
                         trailing,
@@ -681,5 +705,17 @@ private fun formatMinutesDouble(minutes: Double): String {
         minutes > 0.0 && rounded == 0L -> "<1m"
         rounded < 60L -> "${rounded}m"
         else -> "${rounded / 60}h ${rounded % 60}m"
+    }
+}
+
+/** Each statistic glows in the hue of what it measures, so colour stays a meaning across the app. */
+private fun bentoHue(title: String): Hue {
+    val t = title.lowercase()
+    return when {
+        "focus" in t || "duration" in t || "time" in t -> Hue.Focus
+        "energy" in t || "consisten" in t || "streak" in t -> Hue.Streak
+        "planned" in t || "calibration" in t || "plan" in t -> Hue.Plan
+        "phone" in t || "usage" in t || "interrupt" in t -> Hue.Recall
+        else -> Hue.Neutral
     }
 }

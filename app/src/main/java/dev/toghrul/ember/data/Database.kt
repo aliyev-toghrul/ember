@@ -144,6 +144,28 @@ abstract class EmberDao {
     abstract suspend fun deleteDailyCheckin(date: String)
     @Query("DELETE FROM daily_checkins") protected abstract suspend fun clearDailyCheckins()
 
+    @Query("SELECT * FROM reading_goals ORDER BY archived, createdAtMs, id")
+    abstract fun observeReadingGoals(): Flow<List<ReadingGoalRecord>>
+    @Query("SELECT * FROM reading_goals ORDER BY createdAtMs, id")
+    abstract suspend fun readingGoals(): List<ReadingGoalRecord>
+    @Query("SELECT * FROM reading_goals WHERE id = :id LIMIT 1")
+    abstract suspend fun readingGoal(id: String): ReadingGoalRecord?
+    @Upsert abstract suspend fun saveReadingGoal(goal: ReadingGoalRecord)
+    @Query("DELETE FROM reading_goals WHERE id = :id")
+    abstract suspend fun deleteReadingGoal(id: String)
+    @Query("DELETE FROM reading_goals") protected abstract suspend fun clearReadingGoals()
+
+    @Query("SELECT * FROM reading_logs ORDER BY date, id")
+    abstract fun observeReadingLogs(): Flow<List<ReadingLogRecord>>
+    @Query("SELECT * FROM reading_logs ORDER BY date, id")
+    abstract suspend fun readingLogs(): List<ReadingLogRecord>
+    @Query("SELECT * FROM reading_logs WHERE goalId = :goalId AND date = :date LIMIT 1")
+    abstract suspend fun readingLog(goalId: String, date: String): ReadingLogRecord?
+    @Upsert abstract suspend fun saveReadingLog(log: ReadingLogRecord)
+    @Query("DELETE FROM reading_logs WHERE goalId = :goalId AND date = :date")
+    abstract suspend fun deleteReadingLog(goalId: String, date: String)
+    @Query("DELETE FROM reading_logs") protected abstract suspend fun clearReadingLogs()
+
     @Transaction
     open suspend fun snapshot(): Snapshot = Snapshot(
         version = CURRENT_BACKUP_VERSION,
@@ -164,6 +186,8 @@ abstract class EmberDao {
         syncStates = syncStates(),
         experimentConfigs = experimentConfigs(),
         dailyCheckins = dailyCheckins(),
+        readingGoals = readingGoals(),
+        readingLogs = readingLogs(),
     )
 
     @Query("UPDATE usage_sources SET generation=generation+1, revision=revision+1, frontierJson=NULL")
@@ -173,7 +197,7 @@ abstract class EmberDao {
     open suspend fun restore(snapshot: Snapshot) {
         BackupCodec.validate(snapshot)
         invalidateUsageCollectors()
-        clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
+        clearReadingLogs(); clearReadingGoals(); clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
         clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
         clearNextSteps(); clearSessionIntervals(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
         snapshot.categories.forEach { saveCategory(it) }
@@ -193,12 +217,14 @@ abstract class EmberDao {
         snapshot.syncStates.forEach { saveSyncState(it) }
         snapshot.experimentConfigs.forEach { saveExperimentConfig(it) }
         snapshot.dailyCheckins.forEach { saveDailyCheckin(it) }
+        snapshot.readingGoals.forEach { saveReadingGoal(it) }
+        snapshot.readingLogs.forEach { saveReadingLog(it) }
     }
 
     @Transaction
     open suspend fun clearAllCoreAndV11Tables() {
         invalidateUsageCollectors()
-        clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
+        clearReadingLogs(); clearReadingGoals(); clearDailyCheckins(); clearExperimentConfigs(); clearSyncStates(); clearGoogleTaskLists(); clearAvailableTimeEntries()
         clearRecallAttempts(); clearRecallPrompts(); clearWorkRecords(); clearMilestones(); clearOutcomes()
         clearNextSteps(); clearSessionIntervals(); clearSessions(); clearPreferences(); clearCompletions(); clearTasks(); clearCategories()
     }
@@ -239,8 +265,10 @@ class EmberTypeConverters {
         SyncStateRecord::class,
         ExperimentConfigRecord::class,
         DailyCheckinRecord::class,
+        ReadingGoalRecord::class,
+        ReadingLogRecord::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(EmberTypeConverters::class)
@@ -421,5 +449,14 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
             )
             """.trimIndent(),
         )
+    }
+}
+
+/** v7: reading goals and per-day page logs. Additive only; no existing row changes. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS reading_goals (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, author TEXT, totalPages INTEGER NOT NULL, startPage INTEGER NOT NULL, startDate TEXT NOT NULL, targetDate TEXT NOT NULL, createdAtMs INTEGER NOT NULL, finishedAtMs INTEGER, archived INTEGER NOT NULL)""")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS reading_logs (id TEXT NOT NULL PRIMARY KEY, goalId TEXT NOT NULL, date TEXT NOT NULL, page INTEGER NOT NULL, loggedAtMs INTEGER NOT NULL, FOREIGN KEY(goalId) REFERENCES reading_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_reading_logs_goalId_date ON reading_logs(goalId, date)")
     }
 }

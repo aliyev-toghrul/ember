@@ -15,7 +15,7 @@ internal fun GrowthCard(label: String? = null, content: @Composable ColumnScope.
     Surface(color = EmberColors.Surface, shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, EmberColors.Border), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (label != null) Text(label, color = EmberColors.Gold, style = MaterialTheme.typography.labelLarge)
+            if (label != null) Text(label, color = EmberColors.Muted, style = MaterialTheme.typography.labelMedium)
             content()
         }
     }

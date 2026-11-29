@@ -26,7 +26,7 @@ class EmberNotifications(private val context: Context) {
     }
     fun canPost(): Boolean = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     fun channelEnabled(id: String): Boolean = canPost() && manager.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
-    private fun base(channel: String) = Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_ember)
+    private fun base(channel: String) = Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_ember_glyph)
         .setVisibility(Notification.VISIBILITY_PRIVATE).setColor(0xFFFF743E.toInt())
     private fun open(sessionId: String? = null, taskId: String? = null, revision: String? = null, day: String? = null): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

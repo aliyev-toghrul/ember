@@ -59,7 +59,7 @@ class UiRenderTest {
                 (1..4).map { CompletionRecord("b", today.minusDays(it.toLong()).toString(), "Asia/Baku") }
             val state = EmberState(tasks, listOf(CategoryRecord("learn", "Learning")), entries, today, false)
             activity.setContent { EmberTheme { Surface(color = EmberColors.Background) {
-                Box(Modifier.fillMaxSize().padding(top = 24.dp, bottom = 24.dp)) { Dashboard(state, {}, {}, {}, { _, _ -> }) }
+                Box(Modifier.fillMaxSize().padding(top = 24.dp, bottom = 24.dp)) { TodayScreen(state, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }) }
             } } }
             capture(activity.window.decorView, "dashboard")
             capture(activity.window.decorView, "dashboard-small", 750, 1334)
@@ -67,7 +67,7 @@ class UiRenderTest {
             activity.setContent { EmberTheme {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                    Surface(color = EmberColors.Background) { Dashboard(state, {}, {}, {}, { _, _ -> }) }
+                    Surface(color = EmberColors.Background) { TodayScreen(state, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }) }
                 }
             } }
             capture(activity.window.decorView, "dashboard-large-text")

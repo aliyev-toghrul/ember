@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
-const val CURRENT_BACKUP_VERSION = 5
+const val CURRENT_BACKUP_VERSION = 6
 
 @Serializable
 data class Snapshot(
@@ -32,6 +32,8 @@ data class Snapshot(
     val syncStates: List<SyncStateRecord> = emptyList(),
     val experimentConfigs: List<ExperimentConfigRecord> = emptyList(),
     val dailyCheckins: List<DailyCheckinRecord> = emptyList(),
+    val readingGoals: List<ReadingGoalRecord> = emptyList(),
+    val readingLogs: List<ReadingLogRecord> = emptyList(),
 )
 
 object BackupCodec {
@@ -76,6 +78,7 @@ object BackupCodec {
             require(version!! < 3 || "nextSteps" in document) { "This v3 backup is incomplete." }
             require(version < 4 || document.keys.containsAll(listOf("outcomes", "milestones", "workRecords", "recallPrompts", "recallAttempts"))) { "This v4 backup is incomplete." }
             require(version < 5 || document.keys.containsAll(listOf("sessionIntervals", "availableTimeEntries", "googleTaskLists", "syncStates", "experimentConfigs", "dailyCheckins"))) { "This v5 backup is incomplete." }
+            require(version < 6 || document.keys.containsAll(listOf("readingGoals", "readingLogs"))) { "This v6 backup is incomplete." }
             json.decodeFromString<Snapshot>(text)
         }
         catch (_: SerializationException) { throw IllegalArgumentException("This is not a valid Ember backup.") }
@@ -97,6 +100,7 @@ object BackupCodec {
                     s.dailyCheckins.isEmpty()
                 ),
         ) { "V1.1 collections require a v5 backup." }
+        require(s.version >= 6 || (s.readingGoals.isEmpty() && s.readingLogs.isEmpty())) { "Reading goals require a v6 backup." }
         require(s.tasks.size <= 10000 && s.categories.size <= 1000 && s.completions.size <= 200000) { "This backup contains too many records." }
         fun validIds(ids: List<String>) = ids.all { it.isNotBlank() && it.length <= 128 } && ids.toSet().size == ids.size
         require(validIds(s.categories.map { it.id }) && validIds(s.tasks.map { it.id })) { "Backup has missing or duplicate IDs." }
@@ -266,6 +270,22 @@ object BackupCodec {
             parseIsoDate(it.date, "Daily check-in date is invalid.")
             require(it.note == null || it.note.length <= 1000) { "Daily check-in note is too long." }
             require(it.recordedAtMs >= 0L && it.updatedAtMs >= it.recordedAtMs) { "Daily check-in timestamps are invalid." }
+        }
+        require(s.readingGoals.size <= 10000 && validIds(s.readingGoals.map { it.id })) { "Backup has invalid or duplicate reading goal IDs." }
+        val goals = s.readingGoals.associateBy { it.id }
+        s.readingGoals.forEach {
+            validateReadingGoal(it.title, it.totalPages, it.startPage,
+                parseIsoDate(it.startDate, "Reading goal start date is invalid."), parseIsoDate(it.targetDate, "Reading goal target date is invalid."))
+            require(it.author == null || it.author.length <= MAX_BOOK_TITLE) { "Reading goal author is too long." }
+            require(it.createdAtMs >= 0L && (it.finishedAtMs == null || it.finishedAtMs >= 0L)) { "Reading goal timestamps are invalid." }
+        }
+        require(s.readingLogs.size <= 200000 && validIds(s.readingLogs.map { it.id })) { "Backup has invalid or duplicate reading log IDs." }
+        require(s.readingLogs.map { it.goalId to it.date }.toSet().size == s.readingLogs.size) { "Backup has two reading logs for one book on one day." }
+        s.readingLogs.forEach {
+            val goal = goals[it.goalId] ?: throw IllegalArgumentException("A reading log refers to a missing book.")
+            parseIsoDate(it.date, "Reading log date is invalid.")
+            validateReadingPage(it.page, goal)
+            require(it.loggedAtMs >= 0L) { "Reading log timestamp is invalid." }
         }
     }
 }
