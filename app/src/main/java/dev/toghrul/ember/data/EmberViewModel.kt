@@ -178,6 +178,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     fun setCompleted(taskId: String, completed: Boolean) = action {
         store.setCompleted(taskId, completed)
         refreshDate()
+        queueGoogleCompletion(taskId, completed)
     }
 
     fun saveNote(taskId: String, note: String) = action {
@@ -202,7 +203,14 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
         notification.value = null
         viewModelScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { store.dispatch(command) }
+                val result = withContext(Dispatchers.IO) {
+                    store.dispatch(command).also { r ->
+                        // "Complete task today" after a focus session also completes a Google task in Google Tasks.
+                        if (command is SessionCommand.Review && command.completeToday && r == CommandResult.Applied) {
+                            dao.sessions().firstOrNull { it.id == command.id }?.let { queueGoogleCompletion(it.taskId, true) }
+                        }
+                    }
+                }
                 onResult(result)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -231,6 +239,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun importBackup(text: String) = action({ notification.value = "Backup restored." }) {
         store.restore(BackupCodec.decode(text))
+        googleOutbox.clear() // queued Google changes belonged to the replaced data
         refreshDate()
     }
 
@@ -376,19 +385,34 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val googleSync = SingleFlight()
+    private val googleSyncAgain = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val googleOutbox: GoogleTasksOutbox = SharedPrefsGoogleTasksOutbox.get(application)
     /** True while a Google Tasks sync is running, so refresh buttons can disable themselves. */
     val syncingGoogleTasks: StateFlow<Boolean> = googleSync.active
+    private val _googleTasksNeedsConsent = MutableStateFlow(false)
+    /** Google wants the user to approve access once (e.g. after Ember asked to mark tasks done). Tap sync to fix. */
+    val googleTasksNeedsConsent: StateFlow<Boolean> = _googleTasksNeedsConsent.asStateFlow()
 
     /**
-     * Read-only Google Tasks sync. Overlapping calls are dropped (returns false). [silent] syncs (on open / resume)
-     * never post a Snackbar; Room's flows refresh Today on their own. The token is used for this call only.
+     * Two-way Google Tasks sync: sends queued completion changes, then pulls Manage, University and Projects.
+     * A call while one is running is not dropped: one more run follows with the same token, so a change made
+     * mid-sync still goes out. [silent] syncs never post a Snackbar; Room's flows refresh Today on their own.
+     * The token is used for this call only and never stored.
      */
     fun syncGoogleTasks(accessToken: String? = null, silent: Boolean = false): Boolean {
-        if (!googleSync.tryEnter()) return false
+        if (!googleSync.tryEnter()) { googleSyncAgain.set(true); return false }
         if (!silent) notification.value = null
         viewModelScope.launch {
             try {
-                val res = withContext(Dispatchers.IO) { GoogleTasksSyncRepository(store).syncReadOnly(accessToken) }
+                var res: GoogleTasksSyncResult
+                do {
+                    googleSyncAgain.set(false)
+                    res = withContext(Dispatchers.IO) { GoogleTasksSyncRepository(store, outbox = googleOutbox).sync(accessToken) }
+                } while (googleSyncAgain.get() && res is GoogleTasksSyncResult.Synced)
+                if (res is GoogleTasksSyncResult.Synced && accessToken != null) {
+                    _googleTasksNeedsConsent.value = false
+                    GoogleTasksSyncWorker.schedule(getApplication())
+                }
                 if (!silent) notification.value = when (res) {
                     is GoogleTasksSyncResult.Synced -> googleSyncMessage(res)
                     is GoogleTasksSyncResult.MissingCredentials -> res.reason
@@ -399,6 +423,30 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
             finally { googleSync.exit() }
         }
         return true
+    }
+
+    /**
+     * Background-safe sync without any UI: asks Google for a token silently. When access must be approved first it
+     * only raises [googleTasksNeedsConsent]; offline or Play services errors are ignored (the next attempt retries).
+     */
+    fun autoSyncGoogleTasks() {
+        viewModelScope.launch {
+            when (val token = withContext(Dispatchers.IO) { GoogleTasksAuthorizer.silentToken(getApplication()) }) {
+                is SilentToken.Granted -> syncGoogleTasks(token.accessToken, silent = true)
+                SilentToken.NeedsConsent -> _googleTasksNeedsConsent.value = true
+                is SilentToken.Unavailable -> Unit
+            }
+        }
+    }
+
+    /** Queues a Google task's new completion state and pushes it right away when possible. Local tasks: no-op. */
+    private suspend fun queueGoogleCompletion(taskId: String, completed: Boolean) {
+        val task = dao.tasks().firstOrNull { it.id == taskId } ?: return
+        if (task.sourceProvider != TaskSourceProvider.GOOGLE_TASKS) return
+        val externalId = task.externalTaskId ?: return
+        val listId = task.externalListId ?: return
+        googleOutbox.put(PendingCompletion(externalId, listId, completed))
+        withContext(Dispatchers.Main) { autoSyncGoogleTasks() }
     }
 
     suspend fun loadUsageSnapshot(): Triple<UsageSourceRecord?, List<UsageWindowRecord>, List<UsageIntervalRecord>> =
@@ -431,6 +479,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
                 val result = withContext(Dispatchers.IO) {
                     DataLifecycleManager(store).deleteAllUserData(confirmationToken)
                 }
+                if (result.completelyCleared) googleOutbox.clear()
                 refreshDate()
                 notification.value = if (result.completelyCleared) "All local Ember data deleted." else "Deletion incomplete."
                 onDone(result)

@@ -41,6 +41,11 @@ abstract class EmberDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun complete(completion: CompletionRecord)
     @Query("DELETE FROM completions WHERE taskId = :taskId AND date = :date")
     abstract suspend fun undo(taskId: String, date: String)
+    @Query("SELECT * FROM completions WHERE taskId = :taskId ORDER BY date")
+    abstract suspend fun completionsForTask(taskId: String): List<CompletionRecord>
+    /** Reopens a one-off (Google) task: removes every completion day. */
+    @Query("DELETE FROM completions WHERE taskId = :taskId")
+    abstract suspend fun clearCompletions(taskId: String)
     @Query("UPDATE completions SET note = :note WHERE taskId = :taskId AND date = :date")
     abstract suspend fun saveNote(taskId: String, date: String, note: String)
     @Query("SELECT * FROM sessions ORDER BY startedAtMs DESC, id")

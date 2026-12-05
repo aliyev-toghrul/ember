@@ -1,5 +1,24 @@
 # Ember current status
 
+## 1.1.0-rc4 preview — built and verified locally 2026-12-06 (branch `v1.1/main`)
+
+Package `dev.toghrul.ember.next`, versionCode 12, Room v7 (no migration), backup v5 unchanged. `dist/Ember-1.1.0-rc4-preview.apk`
+(SHA-256 `35c5fbcee55daa64517c7248497a044b5b8b34fa12044cf0eb8a7ae65295eb97`), debug-signed with SHA-1
+`CF:7D:F0:5F:28:D6:10:C5:3D:FF:B6:09:10:61:9C:4A:29:6E:74:3F`, the key registered with the Google OAuth Android client.
+
+- Root cause of "Google Tasks does not connect" in earlier hand-offs: an `app-debug.apk` (`dev.toghrul.ember`) was delivered
+  instead of the preview build; Google rejects that package (code 10). Only ship `assemblePreview`.
+- Scope: Google Tasks two-way for completion only (allowlisted Manage/University/Projects; auto-sync on open, every ~2 min
+  while open, WorkManager ~15 min; offline outbox), per-column "+" for local tasks, practice pool by "Topic:" prefix,
+  "Remove from Ember" for Google tasks (local archive, Google untouched), flexible reading. See
+  [release notes](RELEASE_NOTES.md) and [Google Tasks integration](integration/google-tasks.md).
+- Verified: `./gradlew testDebugUnitTest lintDebug assemblePreview` — 272 tests, 0 failures (1 opt-in screenshot test
+  skipped), lint 0 errors. `TodayColumnsRenderTest` re-enabled: its hang was leftover resumed activities in the test, proven
+  by a bounded probe (the screen settles with one composition); the test now fails instead of hanging if Today never settles.
+- Not verified: live Google Tasks against the real account on a phone (needs the user's device and consent), background
+  worker timing on the OEM phone.
+
+
 ## Confirmed release scope — 2026-11-15
 
 User selected cutting separate usage export and deferring laptop capture/transfer/sync to later versions. Ship the native phone version with approved dark design, existing habits/focus/notes/reminders/Progress/Recall, calendar/day insights and optional durable phone usage/background collection. Keep strict core backup4; usage stays local and is not backed up by that format. Laptop prototypes are preserved under ignored .tooling/deferred-laptop-2026-11-15/ and are not shipping code. This user decision supersedes earlier full laptop/export scope below. Final signing/update/data/native checks remain required.

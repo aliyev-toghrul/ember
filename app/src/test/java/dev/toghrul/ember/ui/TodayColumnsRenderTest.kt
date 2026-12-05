@@ -28,7 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 import java.time.LocalDate
 
 /** Homepage task columns: side by side when wide, stacked when narrow or at large font; unapproved Google lists never render. */
@@ -36,7 +35,6 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "w393dp-h852dp-xhdpi") // density 2: px = 2 × dp
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@org.junit.Ignore("Hangs under Robolectric during the first TodayScreen measure; to investigate. APK verified by assembleDebug.")
 class TodayColumnsRenderTest {
     private val state = EmberState(
         loading = false,
@@ -55,31 +53,45 @@ class TodayColumnsRenderTest {
     )
 
     private lateinit var view: View
+    private var controller: org.robolectric.android.controller.ActivityController<ComponentActivity>? = null
 
-    // Keep Robolectric's paused looper from draining the cards' infinite glow transition (as ScreenRenderTest does).
+    // One window at a time: leftover resumed activities trade window focus and keep recomposing the root.
+    @org.junit.After fun closeActivity() { controller?.pause()?.stop()?.destroy(); controller = null }
+
     @org.junit.Before fun disableAnimations() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
     }
 
+    /** Renders TodayScreen in a window of the given width and 4000dp height, then waits (bounded) for it to settle. */
     private fun render(dark: Boolean, widthPx: Int, fontScale: Float = 1f) {
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        // The window itself gets the test size (density 2: px = 2 × dp; 4000dp tall so every LazyColumn item is composed).
+        // Measuring the decor view by hand to a different size fights the window's own layout pass and never settles.
+        org.robolectric.RuntimeEnvironment.setQualifiers("w${widthPx / 2}dp-h4000dp-xhdpi")
+        closeActivity()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller = it }.get()
         activity.setContent {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
                 EmberTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize().background(EmberColors.Background)) {
-                        TodayScreen(state, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, openReading = {}, onSyncGoogleTasks = {})
+                        TodayScreen(state, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, openReading = {}, onSyncGoogleTasks = {}, addTaskIn = {})
                     }
                 }
             }
         }
         view = activity.window.decorView
-        val height = 8_000 // 4000dp: tall enough that every LazyColumn item is composed
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-        view.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-        view.layout(0, 0, widthPx, height)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        // Drain the main looper with a cap: a screen that never settles (a recomposition or layout loop) fails here.
+        val looper = shadowOf(Looper.getMainLooper())
+        val changed = mutableMapOf<String, Int>()
+        val observer = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { objs, _ ->
+            objs.forEach { o -> val k = o.toString().substringBefore("@").take(120) + "@" + System.identityHashCode(o); changed[k] = (changed[k] ?: 0) + 1 }
+        }
+        var tasks = 0
+        try { while (!looper.isIdle && tasks < 400) { looper.runOneTask(); tasks++ } } finally { observer.dispose() }
+        val busiest = changed.entries.sortedByDescending { it.value }.take(6).joinToString("; ") { "${it.value}x ${it.key}" }
+        assertTrue("Today screen must settle (ran $tasks main-looper tasks). Most-changed state: $busiest", looper.isIdle)
+        assertEquals("Window has the test width", widthPx, view.width)
     }
 
     private fun nodes(): List<SemanticsNode> {
@@ -100,6 +112,11 @@ class TodayColumnsRenderTest {
         val refresh = nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Sync Google Tasks") == true }
         assertEquals("Today's Tasks header has one Google Tasks refresh button", 1, refresh.size)
         assertTrue("Refresh button is fully on screen", refresh.single().boundsInRoot.right <= view.width + 1f)
+        val adds = listOf("Manage", "University", "Projects").map { col ->
+            nodes().filter { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Add a task to $col") == true }
+        }
+        adds.forEach { assertEquals("Each column has one add button", 1, it.size) }
+        assertTrue("Add buttons are fully on screen", adds.all { it.single().boundsInRoot.right <= view.width + 1f })
     }
 
     private fun assertSideBySide() {

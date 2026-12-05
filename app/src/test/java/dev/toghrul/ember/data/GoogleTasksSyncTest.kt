@@ -30,7 +30,7 @@ class GoogleTasksSyncTest {
         store.dao.saveTask(TaskRecord("local-1", "Local study task", createdAt = 1))
         val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(FakeTransport(emptyMap()), sleepMs = {})) { nowWall }
 
-        val res = repo.syncReadOnly(null)
+        val res = repo.sync(null)
         assertTrue(res is GoogleTasksSyncResult.MissingCredentials)
         assertEquals("NO_CREDENTIALS", store.dao.syncState(GOOGLE_TASKS_PROVIDER)?.lastStatus)
         assertEquals(1, store.dao.tasks().size)
@@ -61,7 +61,7 @@ class GoogleTasksSyncTest {
             }
         }
         val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, sleepMs = {})) { nowWall }
-        val r1 = repo.syncReadOnly("test-token-1") as GoogleTasksSyncResult.Synced
+        val r1 = repo.sync("test-token-1") as GoogleTasksSyncResult.Synced
         assertEquals(2, r1.listsSynced)
         assertEquals(1, r1.tasksUpserted)
         val firstTask = store.dao.taskByExternalId(TaskSourceProvider.GOOGLE_TASKS, "g-1")!!
@@ -78,7 +78,7 @@ class GoogleTasksSyncTest {
         enqueue("/lists/list-B/tasks?",
             GoogleTasksHttpResponse(200, """{"items":[{"id":"g-1","title":"Read chapter 3 (moved)","deleted":true,"updated":"2026-11-28T10:01:00.000Z"}]}"""))
 
-        val r2 = repo.syncReadOnly("test-token-1") as GoogleTasksSyncResult.Synced
+        val r2 = repo.sync("test-token-1") as GoogleTasksSyncResult.Synced
         assertEquals(1, r2.tasksUpserted)
         val allGoogle = store.dao.tasks().filter { it.sourceProvider == TaskSourceProvider.GOOGLE_TASKS }
         assertEquals("Move must never duplicate task", 1, allGoogle.size)
@@ -101,7 +101,7 @@ class GoogleTasksSyncTest {
             }
         }
         val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, maxRetries = 2, sleepMs = { backoffDelays += it })) { nowWall }
-        val result = repo.syncReadOnly("ya29.secret_token_value")
+        val result = repo.sync("ya29.secret_token_value")
         assertTrue(result is GoogleTasksSyncResult.Failed)
         assertEquals(2, calls)
         assertEquals(listOf(1000L), backoffDelays)
@@ -129,7 +129,7 @@ class GoogleTasksSyncTest {
         transport.enqueue("/lists/list-P/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"p-1","title":"Ember release"}]}""", etag = "eP"))
         val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, sleepMs = {})) { nowWall }
 
-        val r1 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        val r1 = repo.sync("test-token") as GoogleTasksSyncResult.Synced
         assertEquals(3, r1.listsSynced)
         assertEquals(3, r1.tasksUpserted)
         assertFalse("Unapproved list tasks must never be fetched", transport.requests.any { "/lists/list-W/" in it })
@@ -149,7 +149,7 @@ class GoogleTasksSyncTest {
             {"id":"list-M","title":"Manage"},{"id":"list-W","title":"Movie Wishlist"},{"id":"list-G","title":"Groceries"},
             {"id":"list-U","title":"University"},{"id":"list-P","title":"Projects"}]}"""))
         listOf("M", "U", "P").forEach { transport.enqueue("/lists/list-$it/tasks?", GoogleTasksHttpResponse(304, "")) }
-        val r2 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        val r2 = repo.sync("test-token") as GoogleTasksSyncResult.Synced
         assertEquals(0, r2.tasksUpserted)
         assertFalse(transport.requests.any { "/lists/list-W/" in it || "/lists/list-G/" in it })
         assertEquals(setOf("list-M", "list-U", "list-P"), store.dao.googleTaskLists().map { it.externalListId }.toSet())
@@ -165,7 +165,7 @@ class GoogleTasksSyncTest {
             {"id":"list-M","title":"Manage"},{"id":"list-P","title":"Practice & Projects"}]}"""))
         transport.enqueue("/lists/list-M/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"m-1","title":"Pay rent"}]}""", etag = "eM"))
         val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, sleepMs = {})) { nowWall }
-        val r1 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        val r1 = repo.sync("test-token") as GoogleTasksSyncResult.Synced
         assertEquals(listOf("Practice & Projects"), r1.skippedListTitles)
         assertTrue(googleSyncMessage(r1).contains("Not synced: Practice & Projects"))
         assertFalse(transport.requests.any { "/lists/list-P/" in it })
@@ -178,7 +178,7 @@ class GoogleTasksSyncTest {
         transport.enqueue("/lists/list-M/tasks?", GoogleTasksHttpResponse(304, ""))
         transport.enqueue("/lists/list-P/tasks?", GoogleTasksHttpResponse(200,
             """{"items":[{"id":"p-1","title":"Ember release","updated":"2026-01-01T00:00:00.000Z"}]}""", etag = "eP"))
-        val r2 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        val r2 = repo.sync("test-token") as GoogleTasksSyncResult.Synced
         assertEquals(2, r2.listsSynced)
         assertTrue(r2.skippedListTitles.isEmpty())
         val pRequest = transport.requests.single { "/lists/list-P/tasks?" in it }

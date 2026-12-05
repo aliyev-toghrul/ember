@@ -236,8 +236,11 @@ class EmberStore internal constructor(val db: EmberDatabase, val clock: () -> Cl
     }
     suspend fun skipToday(taskId: String) = mutate { suppress(taskId, clock()) }
     suspend fun setCompleted(taskId: String, completed: Boolean) = mutate {
-        require(dao.tasks().any { it.id == taskId && !it.archived }) { "This task is no longer active." }
+        val task = dao.tasks().firstOrNull { it.id == taskId && !it.archived }
+        require(task != null) { "This task is no longer active." }
         if (completed) { dao.complete(CompletionRecord(taskId, date(clock()), ZoneId.systemDefault().id)); suppress(taskId, clock()) }
+        // A Google task is one-off: reopening it clears every completion day, matching Google's single status.
+        else if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) dao.clearCompletions(taskId)
         else dao.undo(taskId, date(clock()))
     }
     suspend fun setNextStep(taskId: String, text: String, expected: NextStepRecord?) = mutate { setNextStepLocked(taskId, text, expected) }

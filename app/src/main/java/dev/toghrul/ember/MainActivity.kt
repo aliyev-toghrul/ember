@@ -63,6 +63,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     val selectedMonth=runCatching {YearMonth.parse(calendarMonth)}.getOrElse {YearMonth.from(state.today)}
     val selectedDate=runCatching {LocalDate.parse(calendarDay)}.getOrElse {state.today}
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var newTaskCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var sessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var workOriginPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     var workTrail by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -93,15 +94,24 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
     LaunchedEffect(active?.id, active?.generation, now.elapsedMs) {
         if(active?.status == SessionStatus.RUNNING && active.timingMode == TimingMode.COUNTDOWN && remainingMillis(active,now) == 0L) model.session(SessionCommand.Expire(active.id,active.generation))
     }
-    var resumeCount by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume();days.onResume(); resumeCount++ }
-    // Silent Google Tasks refresh on open / resume. Also keyed on "has synced before" because Room's first emission
-    // usually arrives after the first ON_RESUME; the 2-minute throttle stops this from re-firing after each sync.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resume(); usage.onResume();days.onResume() }
+    // Silent Google Tasks refresh: on open/resume, then about every 2 minutes while the app is on screen.
+    // Keyed on "has synced before" because Room's first emission usually arrives after the first ON_RESUME.
     val googleSyncState = state.syncStates.firstOrNull { it.provider == GOOGLE_TASKS_PROVIDER }
-    LaunchedEffect(resumeCount, googleSyncState?.lastSyncAtMs != null) {
-        if (resumeCount > 0 && !model.syncingGoogleTasks.value && shouldAutoSyncGoogleTasks(googleSyncState, System.currentTimeMillis()))
-            syncGoogleTasksSilently(context, model)
+    val latestGoogleSyncState by rememberUpdatedState(googleSyncState)
+    val googleConnected = googleSyncState?.lastSyncAtMs != null
+    LaunchedEffect(googleConnected, lifecycle) {
+        if (!googleConnected) return@LaunchedEffect
+        GoogleTasksSyncWorker.schedule(context) // keeps background sync scheduled for already-connected installs
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                if (!model.syncingGoogleTasks.value && shouldAutoSyncGoogleTasks(latestGoogleSyncState, System.currentTimeMillis()))
+                    model.autoSyncGoogleTasks()
+                delay(60_000L)
+            }
+        }
     }
+    val googleTasksNeedsConsent by model.googleTasksNeedsConsent.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { usage.onPause();days.onPause() }
     LaunchedEffect(screen,calendarMonth,calendarDay,calendarDevice,state.today) {
         if(screen=="calendar" || screen=="day") days.open(selectedMonth,selectedDate,calendarDevice) else days.close()
@@ -229,7 +239,7 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                     "settings" -> Settings(state,model,{ screen = "root" },::openTask,usage)
                     "editor" -> if(selectedId != null && state.loading) CircularProgressIndicator()
                         else if(selectedId != null && selected == null) LaunchedEffect(Unit) { screen = editorBack }
-                        else TaskEditor(selected,state.categories,message,::back,model::addCategory) { name,description,category,icon,accent,priority,dueDate -> model.saveTask(selected,name,description,category,icon,accent,priority,dueDate) { saved.removeState(key); screen = editorBack } }
+                        else TaskEditor(selected,state.categories,message,::back,model::addCategory,initialCategoryId = if (selected == null) newTaskCategoryId else null) { name,description,category,icon,accent,priority,dueDate -> model.saveTask(selected,name,description,category,icon,accent,priority,dueDate) { saved.removeState(key); screen = editorBack } }
                     "detail" -> if(selected != null) TaskDetail(selected,state,::back,{ editorBack = "detail"; screen = "editor" },
                         { model.setCompleted(selected.id,it) },{ model.saveNote(selected.id,it) },{ model.archive(selected.id,true) { screen = previousScreen } },
                         startFocus = { start(selected) }, notebook = { notebookBack = "detail"; screen = "notebook" }, focusControls = {
@@ -266,8 +276,14 @@ fun EmberApp(model: EmberViewModel = viewModel(), activity: MainActivity? = null
                                 "progress" -> ProgressScreen(state,model,message,::prepare,::openWork,::openTask,{ screen = "leaderboard" },::openCalendar)
                                 "recall" -> RecallScreen(state) { promptId = it; screen = "recallPractice" }
                                 "reading" -> ReadingScreen(state, model)
-                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails, { tab = "analytics" }, { screen = "planner" }, { tab = "reading" }, logReadingPage = { goal, page -> model.logReadingPage(goal, page) },
-                                    onSyncGoogleTasks = syncGoogleTasksNow, syncingGoogleTasks = syncingGoogleTasks)
+                                else -> TodayScreen(state,::openTask,::prepare,::openWork,{ tab = "progress" },{ tab = "recall" },{ selectedId = null; newTaskCategoryId = null; editorBack = "root"; screen = "editor" },{ screen = "settings" },model::setCompleted, usageState, {usage.refresh()}, {screen = "settings"}, coreState.phase == CoreReadPhase.ERROR, model::retryCoreRead,::openCalendar,::openTodayDetails, { tab = "analytics" }, { screen = "planner" }, { tab = "reading" }, logReadingPage = { goal, page -> model.logReadingPage(goal, page) },
+                                    onSyncGoogleTasks = syncGoogleTasksNow, syncingGoogleTasks = syncingGoogleTasks,
+                                    googleTasksNeedsConsent = googleTasksNeedsConsent,
+                                    addTaskIn = { column ->
+                                        fun openEditor(categoryId: String) { selectedId = null; newTaskCategoryId = categoryId; editorBack = "root"; screen = "editor" }
+                                        val existing = state.categories.firstOrNull { it.name.trim().equals(column, ignoreCase = true) }
+                                        if (existing != null) openEditor(existing.id) else model.addCategory(column) { id -> openEditor(id) }
+                                    })
                             }
                         }
                     }

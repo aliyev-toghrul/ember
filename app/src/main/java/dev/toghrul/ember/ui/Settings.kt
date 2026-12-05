@@ -106,9 +106,18 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
             PlainCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Lucide.RefreshCw, null, Modifier.size(16.dp), tint = EmberColors.Secondary)
-                    Text("Google Tasks (read-only)", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
+                    Text("Google Tasks", style = MaterialTheme.typography.titleSmall, color = EmberColors.Secondary)
                 }
-                Meta("Status: ${sync?.lastStatus?.let { if (it == "NO_CREDENTIALS") "Not connected" else it } ?: "Not connected"} · ${state.googleTaskLists.size} lists · $gtaskCount cached tasks")
+                val lastSync = sync?.lastSyncAtMs?.let {
+                    java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", java.util.Locale.ENGLISH))
+                }
+                val status = when (sync?.lastStatus) {
+                    null, "NO_CREDENTIALS" -> if (lastSync == null) "Not connected" else "Not connected now · last sync $lastSync"
+                    "ERROR" -> if (lastSync == null) "Couldn't connect" else "Last sync $lastSync · latest attempt failed"
+                    else -> "Connected · last sync ${lastSync ?: "just now"}"
+                }
+                Meta("$status · ${state.googleTaskLists.size} of 3 lists · $gtaskCount tasks")
                 if (sync?.lastError != null) {
                     Text(sync.lastError, color = EmberColors.Gold, style = MaterialTheme.typography.bodySmall)
                 }
@@ -119,7 +128,7 @@ fun Settings(state: EmberState, model: EmberViewModel, back: () -> Unit, openTas
                     icon = Lucide.RefreshCw,
                     enabled = !connecting && !syncingGoogleTasks,
                 )
-                Meta("Read-only. Ember never changes your Google Tasks. Only Manage, University and Projects lists are synced.")
+                Meta("Syncs only your Manage, University and Projects lists, on open, every few minutes while open and about every 15 minutes in the background. Ember only marks tasks done or reopens them; it never edits, moves or deletes anything in Google Tasks.")
             }
         }
         item {

@@ -20,22 +20,32 @@ data class GoogleTasksHttpResponse(
 
 interface GoogleTasksTransport {
     suspend fun get(url: String, headers: Map<String, String>): GoogleTasksHttpResponse
+    /** PATCH a JSON body. Only used to change a task's completion status. */
+    suspend fun patch(url: String, headers: Map<String, String>, body: String): GoogleTasksHttpResponse =
+        GoogleTasksHttpResponse(501, "PATCH is not supported by this transport.")
 }
 
 class HttpUrlConnectionTransport(
     private val connectTimeoutMs: Int = 10_000,
     private val readTimeoutMs: Int = 15_000,
 ) : GoogleTasksTransport {
-    override suspend fun get(url: String, headers: Map<String, String>): GoogleTasksHttpResponse {
+    override suspend fun get(url: String, headers: Map<String, String>): GoogleTasksHttpResponse = execute("GET", url, headers, null)
+
+    // HttpURLConnection rejects the PATCH verb, so send POST with Google's method override header.
+    override suspend fun patch(url: String, headers: Map<String, String>, body: String): GoogleTasksHttpResponse =
+        execute("POST", url, headers + ("X-HTTP-Method-Override" to "PATCH") + ("Content-Type" to "application/json; charset=UTF-8"), body)
+
+    private fun execute(method: String, url: String, headers: Map<String, String>, body: String?): GoogleTasksHttpResponse {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = method
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             doInput = true
-            doOutput = false
+            doOutput = body != null
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         return try {
+            if (body != null) conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -66,7 +76,19 @@ data class RemoteTask(
     val updatedAtMs: Long?,
     val deleted: Boolean,
     val hidden: Boolean,
-)
+    /** When Google marked the task completed; null while it is open. */
+    val completedAtMs: Long? = null,
+) {
+    val isCompleted: Boolean get() = status == "completed"
+}
+
+/** Result of changing one task's status in Google Tasks. */
+sealed interface RemoteWriteResult {
+    data class Ok(val etag: String?, val updatedAtMs: Long?) : RemoteWriteResult
+    /** The task or list no longer exists in Google; nothing left to update. */
+    data object Gone : RemoteWriteResult
+    data class Error(val statusCode: Int, val message: String, val retryable: Boolean) : RemoteWriteResult
+}
 
 sealed interface RemotePageResult<out T> {
     data object NotModified : RemotePageResult<Nothing>
@@ -169,6 +191,7 @@ class GoogleTasksApiClient(
                             updatedAtMs = parseIsoInstantMs(obj.stringOrNull("updated")),
                             deleted = obj.boolOrFalse("deleted"),
                             hidden = obj.boolOrFalse("hidden"),
+                            completedAtMs = parseIsoInstantMs(obj.stringOrNull("completed")),
                         )
                     }
                     val next = root.stringOrNull("nextPageToken")?.takeIf { it.isNotBlank() } ?: break
@@ -181,12 +204,35 @@ class GoogleTasksApiClient(
         return RemotePageResult.Ok(all, latestEtag)
     }
 
-    private suspend fun executeWithBackoff(url: String, headers: Map<String, String>): GoogleTasksHttpResponse? {
+    /**
+     * Marks one task completed or reopens it (`needsAction`). Reopening clears Google's completion time.
+     * Requires the full `tasks` scope; a read-only token gets HTTP 403.
+     */
+    suspend fun setTaskCompleted(accessToken: String, listId: String, taskId: String, completed: Boolean): RemoteWriteResult {
+        val url = "${baseUrl.trimEnd('/')}/lists/${encode(listId)}/tasks/${encode(taskId)}"
+        val body = if (completed) """{"status":"completed"}""" else """{"status":"needsAction","completed":null}"""
+        val response = executeWithBackoff(url, buildHeaders(accessToken, null)) { u, h -> transport.patch(u, h, body) }
+            ?: return RemoteWriteResult.Error(0, "Network error while updating Google Tasks.", retryable = true)
+        return when (response.statusCode) {
+            in 200..299 -> {
+                val root = parseObject(response.body)
+                RemoteWriteResult.Ok(root?.stringOrNull("etag") ?: response.etag, parseIsoInstantMs(root?.stringOrNull("updated")))
+            }
+            404, 410 -> RemoteWriteResult.Gone
+            else -> httpError(response).let { RemoteWriteResult.Error(it.statusCode, it.message, it.retryable) }
+        }
+    }
+
+    private suspend fun executeWithBackoff(
+        url: String,
+        headers: Map<String, String>,
+        send: suspend (String, Map<String, String>) -> GoogleTasksHttpResponse = { u, h -> transport.get(u, h) },
+    ): GoogleTasksHttpResponse? {
         var attempt = 0
         var backoffMs = 500L
         while (true) {
             val response = try {
-                transport.get(url, headers)
+                send(url, headers)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
@@ -227,7 +273,14 @@ class GoogleTasksApiClient(
             (response.statusCode == 403 && isRateLimit403(response.body))
         val msg = when (response.statusCode) {
             401 -> "Google Tasks authorization expired or invalid (HTTP 401)."
-            403 -> if (retryable) "Google Tasks rate limit reached (HTTP 403)." else "Google Tasks access denied (HTTP 403)."
+            403 -> when {
+                retryable -> "Google Tasks rate limit reached (HTTP 403)."
+                "insufficient" in response.body.lowercase(Locale.ROOT) ->
+                    "Ember has read-only access. Tap Sync Google Tasks and allow Ember to manage your tasks (HTTP 403)."
+                "accessnotconfigured" in response.body.lowercase(Locale.ROOT) || "has not been used" in response.body.lowercase(Locale.ROOT) ->
+                    "Google Tasks API is not enabled for this app's Google Cloud project (HTTP 403)."
+                else -> "Google Tasks access denied (HTTP 403)."
+            }
             429 -> "Google Tasks rate limit exceeded (HTTP 429)."
             else -> "Google Tasks request failed (HTTP ${response.statusCode})."
         }
@@ -250,6 +303,8 @@ class GoogleTasksApiClient(
     companion object {
         const val DEFAULT_BASE_URL = "https://tasks.googleapis.com/tasks/v1"
         const val READONLY_SCOPE = "https://www.googleapis.com/auth/tasks.readonly"
+        /** Read and write. Needed to mark tasks completed from Ember. */
+        const val TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
 
         /** Google Tasks `due` is RFC-3339 midnight UTC representing a date-only due date. */
         fun parseGoogleDueDate(raw: String?): String? {

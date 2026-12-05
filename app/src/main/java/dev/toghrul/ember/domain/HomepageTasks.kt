@@ -37,17 +37,27 @@ fun eligibleGoogleTasks(tasks: List<TaskRecord>, googleTaskLists: List<GoogleTas
     return tasks.filter { it.sourceProvider == TaskSourceProvider.GOOGLE_TASKS && googleColumn(it, listsById) != null }
 }
 
-/** Always exactly three columns, in [ALLOWED_GOOGLE_TASK_LISTS] order; empty columns stay present. */
+/**
+ * Always exactly three columns, in [ALLOWED_GOOGLE_TASK_LISTS] order; empty columns stay present.
+ * Google tasks are one-off: once completed (any completion record) they show, checked, only on the day they were
+ * completed ([today], ISO date) and drop off afterwards. Local tasks are daily habits and are always shown.
+ */
 fun homepageTaskColumns(
     tasks: List<TaskRecord>,
     googleTaskLists: List<GoogleTaskListRecord>,
     categories: List<CategoryRecord>,
+    completions: List<CompletionRecord> = emptyList(),
+    today: String? = null,
 ): List<HomepageTaskColumn> {
     val listsById = googleTaskLists.associateBy { it.externalListId }
     val categoriesById = categories.associateBy { it.id }
+    val completionDays = completions.groupBy({ it.taskId }, { it.date })
     val byColumn = tasks.groupBy { task ->
         when (task.sourceProvider) {
-            TaskSourceProvider.GOOGLE_TASKS -> googleColumn(task, listsById)
+            TaskSourceProvider.GOOGLE_TASKS -> googleColumn(task, listsById)?.takeIf {
+                val days = completionDays[task.id] ?: return@takeIf true
+                today != null && today in days
+            }
             TaskSourceProvider.LOCAL -> localColumn(task, categoriesById)
         }
     }

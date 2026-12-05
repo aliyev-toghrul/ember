@@ -76,12 +76,12 @@ fun RecordedTimeCard(state: EmberState) {
 @Composable
 fun PracticePoolCard(state: EmberState) {
     val context = LocalContext.current
-    val pools = remember(state.sessions) { practicePools(state.sessions, androidClock(context)) }
+    val pools = remember(state.sessions, state.tasks) { topicPools(state.sessions, state.tasks, androidClock(context)) }
     val figures = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
     GlowCard(Hue.Practice, Modifier.fillMaxWidth(), title = "Practice pool · 10,000 h reference", icon = Lucide.Hourglass) {
         if (pools.isEmpty()) Text("No focus time recorded yet.", color = EmberColors.Muted)
         pools.take(8).forEach { pool ->
-            val name = state.tasks.firstOrNull { it.id == pool.taskId }?.name ?: "Removed task"
+            val name = pool.topic
             Column(Modifier.fillMaxWidth().semantics {
                 contentDescription = "$name: ${String.format(Locale.ENGLISH, "%.1f", pool.hours)} hours recorded across ${pool.sessions} sessions"
             }) {
@@ -92,10 +92,11 @@ fun PracticePoolCard(state: EmberState) {
                 // One dot per hour of the current 100-hour block; the share of 10,000 h is in the line below.
                 DotGrid((pool.hours % 100).toInt(), 100, 20, EmberColors.Text, Modifier.padding(vertical = 6.dp),
                     description = "${(pool.hours % 100).toInt()} of 100 hours in the current block")
-                Text("n = ${pool.sessions} sessions · ${String.format(Locale.ENGLISH, "%.2f", pool.shareOfPool * 100)}% of 10,000 h",
+                Text("n = ${pool.sessions} sessions${if (pool.taskIds.size > 1) " · ${pool.taskIds.size} tasks" else ""} · ${String.format(Locale.ENGLISH, "%.2f", pool.shareOfPool * 100)}% of 10,000 h",
                     style = figures, color = EmberColors.Muted)
             }
         }
-        Text("Recorded time only. Hours alone do not measure skill.", color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall)
+        Text("Tasks named “Topic: …” share a pool, e.g. “ML: Learn XGBoost” and “ML: Read a paper” both count toward ML. Recorded time only; hours alone do not measure skill.",
+            color = EmberColors.Muted, style = MaterialTheme.typography.bodySmall)
     }
 }

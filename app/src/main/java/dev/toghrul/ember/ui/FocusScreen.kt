@@ -201,9 +201,11 @@ fun FocusScreen(session: SessionRecord, task: TaskRecord, now: ClockReading, err
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if(session.kind == SessionKind.FOCUS && !task.archived) {
-                        PillButton("Complete task today", { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } },
+                        val google = task.sourceProvider == dev.toghrul.ember.domain.TaskSourceProvider.GOOGLE_TASKS
+                        PillButton(if (google) "Task done" else "Complete task today", { guard { command(SessionCommand.Review(session.id,true)) { success -> if(success) back() } } },
                             Modifier.fillMaxWidth(), icon = Lucide.Check, filled = true, enabled = !saving)
-                        Meta("This credits today once. The session alone doesn't change your streak.")
+                        Meta(if (google) "Marks it completed in Ember and in Google Tasks."
+                            else "This credits today once. The session alone doesn't change your streak.")
                     }
                     PillButton(if(session.kind == SessionKind.BREAK) "Close break" else "Close without check-in",
                         { guard { command(SessionCommand.Review(session.id,false)) { success -> if(success) back() } } },

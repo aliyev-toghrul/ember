@@ -107,24 +107,31 @@ fun TaskDetail(task: TaskRecord, state: EmberState, back: () -> Unit, edit: () -
                 PillButton("Save note", { note = note.trim(); saveNote(note) }, Modifier.fillMaxWidth(), icon = Lucide.Check,
                     enabled = stats.completedToday && note != todayEntry?.note)
             }
-            PillButton("Archive task", { confirmArchive = true }, Modifier.fillMaxWidth(), icon = Lucide.Archive, destructive = true)
+            PillButton(if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) "Remove from Ember" else "Archive task",
+                { confirmArchive = true }, Modifier.fillMaxWidth(), icon = Lucide.Archive, destructive = true)
         }
         Spacer(Modifier.height(16.dp))
     }
-    if (confirmArchive) AlertDialog(onDismissRequest = { confirmArchive = false }, title = { Text("Archive this task?") },
-        text = { Text("Any active session for this task will be cancelled. Saved notes and history stay. You can restore the task from Settings.") },
-        confirmButton = { PillButton("Archive", { confirmArchive = false; archive() }, filled = true, destructive = true) },
+    val removingGoogle = task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS
+    if (confirmArchive) AlertDialog(onDismissRequest = { confirmArchive = false },
+        title = { Text(if (removingGoogle) "Remove from Ember?" else "Archive this task?") },
+        text = { Text(if (removingGoogle) "It leaves Ember and won't come back on sync. Nothing changes in Google Tasks. Its focus time stays in your practice pool. Any active session for it will be cancelled."
+            else "Any active session for this task will be cancelled. Saved notes and history stay. You can restore the task from Settings.") },
+        confirmButton = { PillButton(if (removingGoogle) "Remove" else "Archive", { confirmArchive = false; archive() }, filled = true, destructive = true) },
         dismissButton = { PillButton("Cancel", { confirmArchive = false }) })
 }
 
 @Composable
 fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMessage: String?, back: () -> Unit,
                addCategory: (String, (String) -> Unit) -> Unit,
+               initialCategoryId: String? = null,
                save: (String, String, String?, Int, Int, Int, String?) -> Unit) {
-    val key = existing?.id ?: "new"
+    val key = existing?.id ?: "new:${initialCategoryId.orEmpty()}"
+    // Title, notes and due date of a Google task come from Google Tasks and are refreshed on every sync.
+    val fromGoogle = existing?.sourceProvider == TaskSourceProvider.GOOGLE_TASKS
     var name by rememberSaveable(key) { mutableStateOf(existing?.name.orEmpty()) }
     var description by rememberSaveable(key) { mutableStateOf(existing?.description.orEmpty()) }
-    var categoryId by rememberSaveable(key) { mutableStateOf(existing?.categoryId) }
+    var categoryId by rememberSaveable(key) { mutableStateOf(if (existing == null) initialCategoryId else existing.categoryId) }
     var icon by rememberSaveable(key) { mutableIntStateOf(existing?.icon ?: 0) }
     var accent by rememberSaveable(key) { mutableIntStateOf(existing?.accent ?: 0) }
     var priority by rememberSaveable(key) { mutableIntStateOf(existing?.priority ?: TaskPriority.MEDIUM.value) }
@@ -143,11 +150,12 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
             Text("Small steps. Lasting momentum.", color = EmberColors.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         PlainCard(Modifier.fillMaxWidth()) {
+            if (fromGoogle) Meta("From Google Tasks: edit the title, notes and due date there. Ember keeps them in sync.")
             OutlinedTextField(name, { if (it.length <= 80) { name = it; error = null } }, label = { Text("Task name") },
-                placeholder = { Text("Review ML with ChatGPT") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                isError = error != null, supportingText = { Text(error ?: "${name.length} / 80") })
+                placeholder = { Text("ML: Learn XGBoost") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !fromGoogle,
+                isError = error != null, supportingText = { Text(error ?: "Start with a topic and a colon to pool its hours, e.g. ML: … · ${name.length} / 80") })
             OutlinedTextField(description, { if (it.length <= 2000) description = it }, label = { Text("Description (optional)") },
-                placeholder = { Text("What counts as a good day for this task?") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                placeholder = { Text("What counts as a good day for this task?") }, modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !fromGoogle,
                 supportingText = { Text("${description.length} / 2,000") })
             OutlinedTextField(
                 value = dueDate,
@@ -156,8 +164,9 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
                 placeholder = { Text("2026-12-15") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                enabled = !fromGoogle,
                 trailingIcon = {
-                    if (dueDate.isNotEmpty()) RoundIcon(Lucide.X, "Clear due date", { dueDate = "" })
+                    if (dueDate.isNotEmpty() && !fromGoogle) RoundIcon(Lucide.X, "Clear due date", { dueDate = "" })
                 },
             )
         }
@@ -172,12 +181,15 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
                     )
                 }
             }
-            SectionTitle("Category")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(categoryId == null, { categoryId = null }, label = { Text("Uncategorized") }) }
-                items(categories, key = { it.id }) { c -> FilterChip(categoryId == c.id, { categoryId = c.id }, label = { Text(c.name) }) }
+            if (!fromGoogle) {
+                SectionTitle("Category")
+                Meta("Manage, University and Projects each get a column on Today.")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChip(categoryId == null, { categoryId = null }, label = { Text("Uncategorized") }) }
+                    items(categories, key = { it.id }) { c -> FilterChip(categoryId == c.id, { categoryId = c.id }, label = { Text(c.name) }) }
+                }
+                PillButton("Create category", { showCategory = true }, icon = Lucide.Plus)
             }
-            PillButton("Create category", { showCategory = true }, icon = Lucide.Plus)
             SectionTitle("Choose a symbol")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(taskSymbols.indices.toList()) { index ->
@@ -198,7 +210,8 @@ fun TaskEditor(existing: TaskRecord?, categories: List<CategoryRecord>, errorMes
             }
         }
         PlainCard(Modifier.fillMaxWidth()) {
-            Meta("One completion per day. Miss a day and your current streak resets; your best stays saved.")
+            Meta(if (fromGoogle) "A Google task is done once: completing it here also completes it in Google Tasks."
+                else "One completion per day. Miss a day and your current streak resets; your best stays saved.")
         }
         PillButton(
             label = if (saving) "Saving…" else if (existing == null) "Create task" else "Save changes",

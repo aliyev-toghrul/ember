@@ -34,9 +34,10 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
     usage: UsagePanelState? = null, refreshUsage: () -> Unit = {}, setupUsage: () -> Unit = {},
     coreReadFailed: Boolean = false, retryCore: () -> Unit = {},calendar:(()->Unit)?=null,openUsageDay:(()->Unit)?=null,
     openAnalytics: (() -> Unit)? = null, openPlanner: (() -> Unit)? = null, openReading: (() -> Unit)? = null, logReadingPage: ((ReadingGoalRecord, Int) -> Unit)? = null,
-    onSyncGoogleTasks: (() -> Unit)? = null, syncingGoogleTasks: Boolean = false) {
+    onSyncGoogleTasks: (() -> Unit)? = null, syncingGoogleTasks: Boolean = false, googleTasksNeedsConsent: Boolean = false,
+    addTaskIn: ((String) -> Unit)? = null) {
     // Homepage tasks: the three allowlisted columns, plus local tasks that fit no column. Unapproved Google lists never appear.
-    val columns = homepageTaskColumns(state.tasks, state.googleTaskLists, state.categories)
+    val columns = homepageTaskColumns(state.tasks, state.googleTaskLists, state.categories, state.completions, state.today.toString())
     val otherLocal = homepageOtherLocalTasks(state.tasks, state.categories)
     val tasks = columns.flatMap { it.tasks } + otherLocal
     val activeTasks = state.tasks.filter { !it.archived }
@@ -125,6 +126,12 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                     RoundIcon(Lucide.Plus, "New task", addTask)
                 }
             }
+            if (googleTasksNeedsConsent && onSyncGoogleTasks != null) item(key = "google-consent") {
+                PlainCard(Modifier.fillMaxWidth(), onClick = onSyncGoogleTasks) {
+                    Text("Google Tasks needs your OK once", style = MaterialTheme.typography.titleSmall)
+                    Meta("Tap to allow Ember to read your tasks and mark them done. Until then, new Google tasks won't appear.")
+                }
+            }
             if (tasks.isEmpty() && !state.loading) item {
                 PlainCard(Modifier.fillMaxWidth()) {
                     Text("Start with one small commitment.")
@@ -135,14 +142,14 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                     columns.forEach { column ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TaskColumnHeader(column)
+                            TaskColumnHeader(column, addTaskIn)
                             if (column.tasks.isEmpty()) EmptyTaskColumn(column.title)
                             column.tasks.forEach { task -> TaskRow(task, state, openTask, start, complete, compact = true) }
                         }
                     }
                 }
             } else columns.forEach { column ->
-                item(key = "column:${column.title}") { TaskColumnHeader(column) }
+                item(key = "column:${column.title}") { TaskColumnHeader(column, addTaskIn) }
                 if (column.tasks.isEmpty()) item(key = "column-empty:${column.title}") { EmptyTaskColumn(column.title) }
                 items(column.tasks, key = { it.id }) { task -> TaskRow(task, state, openTask, start, complete) }
             }
@@ -156,10 +163,13 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
 }
 
 @Composable
-private fun TaskColumnHeader(column: HomepageTaskColumn) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Text(column.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Meta("${column.tasks.size}")
+private fun TaskColumnHeader(column: HomepageTaskColumn, addTaskIn: ((String) -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(column.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Meta("${column.tasks.size}")
+        }
+        if (addTaskIn != null) RoundIcon(Lucide.Plus, "Add a task to ${column.title}", { addTaskIn(column.title) })
     }
 }
 
@@ -173,15 +183,22 @@ private fun EmptyTaskColumn(title: String) {
 private fun TaskRow(task: TaskRecord, state: EmberState, openTask: (String) -> Unit, start: (String) -> Unit, complete: (String, Boolean) -> Unit, compact: Boolean = false) {
     val stats = statistics(task, state.completions, state.today)
     val accent = EmberColors.accent(task.accent)
+    val isGoogle = task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS
     val meta = buildList {
-        add("${stats.current}d streak")
+        // Google tasks are one-off, so a daily streak means nothing for them.
+        if (!isGoogle) add("${stats.current}d streak") else if (stats.completedToday) add("Done")
         if (task.priority != TaskPriority.MEDIUM.value) add(TaskPriority.fromValue(task.priority).name.lowercase().replaceFirstChar { it.uppercase() })
         if (task.dueDate != null) add("due ${task.dueDate}")
-        if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) add("Google Tasks")
+        if (isGoogle) add("Google Tasks")
     }.joinToString(" · ")
     @Composable fun Actions() {
         RoundIcon(Lucide.Play, "Focus on ${task.name}", { start(task.id) })
-        RoundIcon(Lucide.Check, if (stats.completedToday) "Undo today for ${task.name}" else "Complete ${task.name} today",
+        RoundIcon(Lucide.Check, when {
+                isGoogle && stats.completedToday -> "Reopen ${task.name}"
+                isGoogle -> "Mark ${task.name} done"
+                stats.completedToday -> "Undo today for ${task.name}"
+                else -> "Complete ${task.name} today"
+            },
             { complete(task.id, !stats.completedToday) }, filled = stats.completedToday)
     }
     PlainCard(Modifier.fillMaxWidth(), onClick = { openTask(task.id) }) {
@@ -234,7 +251,7 @@ private fun FocusTimeWidget(state: EmberState, openAnalytics: (() -> Unit)?, sta
 @Composable
 private fun PoolWidget(state: EmberState, modifier: Modifier, open: () -> Unit) {
     val context = LocalContext.current
-    val pools = remember(state.sessions) { practicePools(state.sessions, androidClock(context)) }
+    val pools = remember(state.sessions, state.tasks) { topicPools(state.sessions, state.tasks, androidClock(context)) }
     val top = pools.firstOrNull()
     GlowCard(Hue.Practice, modifier, title = "Practice pool", icon = Lucide.Hourglass, onClick = open) {
         val hours = top?.hours ?: 0.0
@@ -242,7 +259,7 @@ private fun PoolWidget(state: EmberState, modifier: Modifier, open: () -> Unit) 
             DotMatrix("${hours.toInt()}h", dot = 3.5.dp)
         }
         Meta(if (top == null) "of 10,000 h · start a session to fill it"
-            else "${String.format(Locale.ENGLISH, "%.2f", top.shareOfPool * 100)}% of 10k h · ${state.tasks.firstOrNull { it.id == top.taskId }?.name ?: "Removed task"}", maxLinesOne = true)
+            else "${String.format(Locale.ENGLISH, "%.2f", top.shareOfPool * 100)}% of 10k h · ${top.topic}", maxLinesOne = true)
         // One dot per hour of the current 50-hour block, so early progress is visible.
         val lit = (hours % 50).toInt()
         DotGrid(lit, 50, 10, Hue.Practice.color.copy(alpha = 1f), description = "$lit of 50 hours in the current block")
