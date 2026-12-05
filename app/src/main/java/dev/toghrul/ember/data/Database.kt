@@ -116,6 +116,9 @@ abstract class EmberDao {
     @Upsert abstract suspend fun saveGoogleTaskList(list: GoogleTaskListRecord)
     @Upsert abstract suspend fun saveGoogleTaskLists(lists: List<GoogleTaskListRecord>)
     @Query("DELETE FROM google_task_lists") protected abstract suspend fun clearGoogleTaskLists()
+    @Query("DELETE FROM google_task_lists WHERE externalListId NOT IN (:keep)") protected abstract suspend fun deleteGoogleTaskListsNotIn(keep: List<String>)
+    /** Drops cached list rows outside [keep]. Task rows are kept so local session history stays intact. */
+    open suspend fun pruneGoogleTaskLists(keep: List<String>) { if (keep.isEmpty()) clearGoogleTaskLists() else deleteGoogleTaskListsNotIn(keep) }
 
     @Query("SELECT * FROM sync_state WHERE provider = :provider LIMIT 1")
     abstract fun observeSyncState(provider: String): Flow<SyncStateRecord?>

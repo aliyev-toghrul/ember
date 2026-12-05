@@ -6,6 +6,29 @@ import java.util.UUID
 
 const val GOOGLE_TASKS_PROVIDER = "GOOGLE_TASKS"
 
+/** Default minimum gap between automatic (on open / resume) syncs. */
+const val GOOGLE_TASKS_AUTO_SYNC_INTERVAL_MS = 120_000L
+
+/**
+ * Whether an automatic background sync should run now. False until Google Tasks has synced successfully at least once
+ * (never connected), and false within [minIntervalMs] of the last successful sync. A clock that moved backwards
+ * (now earlier than the last sync) allows a sync rather than blocking it indefinitely.
+ */
+fun shouldAutoSyncGoogleTasks(syncState: SyncStateRecord?, nowMs: Long, minIntervalMs: Long = GOOGLE_TASKS_AUTO_SYNC_INTERVAL_MS): Boolean {
+    val last = syncState?.lastSyncAtMs ?: return false
+    val elapsed = nowMs - last
+    return elapsed < 0 || elapsed >= minIntervalMs
+}
+
+/** Lets one run in at a time; a second caller is turned away rather than queued. */
+class SingleFlight {
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val _active = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active
+    fun tryEnter(): Boolean = running.compareAndSet(false, true).also { if (it) _active.value = true }
+    fun exit() { running.set(false); _active.value = false }
+}
+
 sealed interface GoogleTasksSyncResult {
     data class Synced(val listsSynced: Int, val tasksUpserted: Int, val notModified: Boolean) : GoogleTasksSyncResult
     data class MissingCredentials(val reason: String) : GoogleTasksSyncResult
@@ -67,10 +90,12 @@ class GoogleTasksSyncRepository(
             }
             is RemotePageResult.Ok -> listsResult.items
         }
+        // Allowlist boundary: tasks from any other list are never fetched, stored or shown.
+        val allowedLists = remoteLists.filter { isAllowedGoogleTaskListTitle(it.title) }
 
         val fetchedByList = linkedMapOf<String, Pair<RemoteTaskList, List<RemoteTask>?>>()
-        var allNotModified = remoteLists.isNotEmpty()
-        for (list in remoteLists) {
+        var allNotModified = allowedLists.isNotEmpty()
+        for (list in allowedLists) {
             val cached = existingLists[list.id]
             when (val tasksRes = client.fetchAllTasks(accessToken, list.id, existingState?.cursorUpdatedMin, cached?.etag)) {
                 is RemotePageResult.Error -> {
@@ -110,6 +135,8 @@ class GoogleTasksSyncRepository(
                     lastSyncedAtMs = nowMs,
                 )
             }
+            // Forget cached lists that are no longer allowlisted (or were removed remotely); their tasks drop off the homepage.
+            store.dao.pruneGoogleTaskLists(fetchedByList.keys.toList())
             if (listRecords.isNotEmpty()) store.dao.saveGoogleTaskLists(listRecords)
 
             for ((_, tasks) in fetchedByList.values) {
@@ -168,6 +195,6 @@ class GoogleTasksSyncRepository(
                 ),
             )
         }
-        return GoogleTasksSyncResult.Synced(remoteLists.size, upsertedCount, allNotModified)
+        return GoogleTasksSyncResult.Synced(allowedLists.size, upsertedCount, allNotModified)
     }
 }

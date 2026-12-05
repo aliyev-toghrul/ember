@@ -375,16 +375,31 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun syncGoogleTasks(accessToken: String? = null) = action {
-        val repo = GoogleTasksSyncRepository(store)
-        when (val res = repo.syncReadOnly(accessToken)) {
-            is GoogleTasksSyncResult.Synced ->
-                notification.value = if (res.notModified) "Google Tasks up to date." else "Synced ${res.tasksUpserted} tasks from ${res.listsSynced} lists."
-            is GoogleTasksSyncResult.MissingCredentials ->
-                notification.value = res.reason
-            is GoogleTasksSyncResult.Failed ->
-                notification.value = res.message
+    private val googleSync = SingleFlight()
+    /** True while a Google Tasks sync is running, so refresh buttons can disable themselves. */
+    val syncingGoogleTasks: StateFlow<Boolean> = googleSync.active
+
+    /**
+     * Read-only Google Tasks sync. Overlapping calls are dropped (returns false). [silent] syncs (on open / resume)
+     * never post a Snackbar; Room's flows refresh Today on their own. The token is used for this call only.
+     */
+    fun syncGoogleTasks(accessToken: String? = null, silent: Boolean = false): Boolean {
+        if (!googleSync.tryEnter()) return false
+        if (!silent) notification.value = null
+        viewModelScope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) { GoogleTasksSyncRepository(store).syncReadOnly(accessToken) }
+                if (!silent) notification.value = when (res) {
+                    is GoogleTasksSyncResult.Synced ->
+                        if (res.notModified) "Google Tasks up to date." else "Synced ${res.tasksUpserted} tasks from ${res.listsSynced} lists."
+                    is GoogleTasksSyncResult.MissingCredentials -> res.reason
+                    is GoogleTasksSyncResult.Failed -> res.message
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (!silent) notification.value = "Couldn't sync Google Tasks. Please try again." }
+            finally { googleSync.exit() }
         }
+        return true
     }
 
     suspend fun loadUsageSnapshot(): Triple<UsageSourceRecord?, List<UsageWindowRecord>, List<UsageIntervalRecord>> =

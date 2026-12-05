@@ -117,3 +117,10 @@ val readingQueue = listOf(
     BookSuggestion("Thinking, Fast and Slow", "Daniel Kahneman", 499),
     BookSuggestion("The Demon-Haunted World", "Carl Sagan", 457),
 )
+
+/**
+ * The book offered when nothing is being read: Atomic Habits first, then the next queued book not yet tracked.
+ * Page counts are print estimates; the user edits them to match their PDF.
+ */
+fun initialReadingSuggestion(goals: List<ReadingGoalRecord>): BookSuggestion =
+    readingQueue.firstOrNull { s -> goals.none { it.title.equals(s.title, ignoreCase = true) } } ?: readingQueue.first()

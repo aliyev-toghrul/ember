@@ -63,6 +63,34 @@ class ReadingTest {
         validateReadingPage(300, goal)
     }
 
+    @Test fun atomicHabitsIsTheInitialSuggestion() {
+        assertEquals("Atomic Habits", initialReadingSuggestion(emptyList()).title)
+        assertEquals("James Clear", initialReadingSuggestion(emptyList()).author)
+        val tracked = ReadingGoalRecord("a", "atomic habits", totalPages = 285, startDate = "2026-11-01", targetDate = "2026-11-01", createdAtMs = 0)
+        assertEquals("Deep Work", initialReadingSuggestion(listOf(tracked)).title)
+    }
+
+    @Test fun flexibleGoalWithStartAsTargetTracksPagesWithoutQuota() {
+        // Flexible mode stores the start date as targetDate; any PDF page count is allowed.
+        for (pages in listOf(285, 342)) {
+            validateReadingGoal("Atomic Habits", pages, 0, today.minusDays(5), today.minusDays(5))
+            val flex = ReadingGoalRecord("f", "Atomic Habits", "James Clear", totalPages = pages, startPage = 0,
+                startDate = today.minusDays(5).toString(), targetDate = today.minusDays(5).toString(), createdAtMs = 0)
+            fun l(date: LocalDate, page: Int) = ReadingLogRecord(date.toString(), "f", date.toString(), page, 0)
+            // Uneven days with gaps: no minimum, progress just accumulates.
+            val logs = listOf(l(today.minusDays(4), 3), l(today.minusDays(1), 40))
+            val p = readingProgress(flex, logs, today)
+            assertEquals(40, p.currentPage)
+            assertEquals(pages - 40, p.pagesLeft)
+            assertNull("Nothing recorded today is not zero", p.pagesToday)
+            assertFalse(p.finished)
+            assertEquals(40f / pages, readingFraction(flex, p), 1e-6f)
+            assertEquals("Continue from page 40", dev.toghrul.ember.ui.continueLine(p))
+            assertEquals("Start at page 1", dev.toghrul.ember.ui.continueLine(readingProgress(flex, emptyList(), today)))
+            assertTrue(readingProgress(flex, logs + l(today, pages), today).finished)
+        }
+    }
+
     @Test fun daysToReadRoundsUp() {
         assertEquals(16, daysToRead(320, 20))
         assertEquals(5, daysToRead(5, 0)) // a pace below 1 is treated as 1 page a day

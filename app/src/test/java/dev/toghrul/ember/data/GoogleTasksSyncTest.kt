@@ -45,9 +45,9 @@ class GoogleTasksSyncTest {
 
         // Sync 1: 2 pages of lists, task g-1 in list-A
         enqueue("/users/@me/lists?maxResults=100",
-            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-A","title":"Inbox","etag":"eL1"}],"nextPageToken":"p2"}""", etag = "eL1"))
+            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-A","title":"Manage","etag":"eL1"}],"nextPageToken":"p2"}""", etag = "eL1"))
         enqueue("pageToken=p2",
-            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-B","title":"Study","etag":"eL2"}]}""", etag = "eL2"))
+            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-B","title":"Projects","etag":"eL2"}]}""", etag = "eL2"))
         enqueue("/lists/list-A/tasks?",
             GoogleTasksHttpResponse(200, """{"items":[{"id":"g-1","title":"Read chapter 3","notes":"Linear algebra","due":"2026-12-10T00:00:00.000Z","updated":"2026-11-28T10:00:00.000Z","etag":"et1"}]}""", etag = "etA"))
         enqueue("/lists/list-B/tasks?",
@@ -73,7 +73,7 @@ class GoogleTasksSyncTest {
         // Sync 2: g-1 moved to list-B (`tasks.move`) and later marked deleted; list-A returns 304 Not Modified
         nowWall += 60_000L
         enqueue("/users/@me/lists?maxResults=100",
-            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-A","title":"Inbox"},{"id":"list-B","title":"Study"}]}"""))
+            GoogleTasksHttpResponse(200, """{"items":[{"id":"list-A","title":"Manage"},{"id":"list-B","title":"Projects"}]}"""))
         enqueue("/lists/list-A/tasks?", GoogleTasksHttpResponse(304, ""))
         enqueue("/lists/list-B/tasks?",
             GoogleTasksHttpResponse(200, """{"items":[{"id":"g-1","title":"Read chapter 3 (moved)","deleted":true,"updated":"2026-11-28T10:01:00.000Z"}]}"""))
@@ -110,6 +110,64 @@ class GoogleTasksSyncTest {
         assertFalse(storedError.lowercase().contains("bearer "))
         // Must pass BackupCodec validation without secret-pattern rejection
         BackupCodec.validate(store.snapshot())
+    }
+
+    @Test fun onlyAllowlistedListsAreFetchedStoredAndShownAcrossResyncs() = runBlocking {
+        // A pre-allowlist cache: a Movie Wishlist list row and task with local focus history.
+        store.dao.saveGoogleTaskLists(listOf(GoogleTaskListRecord("list-W", "Movie Wishlist", lastSyncedAtMs = 1)))
+        store.dao.saveTask(TaskRecord("gtask-old", "Watch Dune", createdAt = 1, sourceProvider = TaskSourceProvider.GOOGLE_TASKS,
+            externalTaskId = "w-1", externalListId = "list-W"))
+        store.dao.saveSession(SessionRecord("s-old", "gtask-old", status = SessionStatus.FINISHED, durationMs = 60_000, remainingMs = 0,
+            startedAtMs = nowWall - 120_000, endedAtMs = nowWall - 60_000, activeSlot = null, activeDurationMs = 60_000))
+
+        val transport = ScriptedTransport()
+        transport.enqueue("/users/@me/lists?maxResults=100", GoogleTasksHttpResponse(200, """{"items":[
+            {"id":"list-M","title":"Manage"},{"id":"list-W","title":"Movie Wishlist"},
+            {"id":"list-U","title":"University"},{"id":"list-P","title":"Projects"}]}"""))
+        transport.enqueue("/lists/list-M/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"m-1","title":"Pay rent"}]}""", etag = "eM"))
+        transport.enqueue("/lists/list-U/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"u-1","title":"Linear algebra HW"}]}""", etag = "eU"))
+        transport.enqueue("/lists/list-P/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"p-1","title":"Ember release"}]}""", etag = "eP"))
+        val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, sleepMs = {})) { nowWall }
+
+        val r1 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        assertEquals(3, r1.listsSynced)
+        assertEquals(3, r1.tasksUpserted)
+        assertFalse("Unapproved list tasks must never be fetched", transport.requests.any { "/lists/list-W/" in it })
+        assertEquals(setOf("list-M", "list-U", "list-P"), store.dao.googleTaskLists().map { it.externalListId }.toSet())
+        assertNotNull("Cached task rows are kept, never hard-deleted", store.dao.taskByExternalId(TaskSourceProvider.GOOGLE_TASKS, "w-1"))
+        assertEquals("Historical sessions stay intact", listOf("s-old"), store.dao.sessions().map { it.id })
+
+        suspend fun columns() = homepageTaskColumns(store.dao.tasks(), store.dao.googleTaskLists(), emptyList())
+            .map { c -> c.title to c.tasks.map { it.name } }
+        val expected = listOf("Manage" to listOf("Pay rent"), "University" to listOf("Linear algebra HW"), "Projects" to listOf("Ember release"))
+        assertEquals(expected, columns())
+
+        // Resync: a new "Groceries" list appears; allowlisted lists are unchanged (304).
+        nowWall += 60_000L
+        transport.requests.clear()
+        transport.enqueue("/users/@me/lists?maxResults=100", GoogleTasksHttpResponse(200, """{"items":[
+            {"id":"list-M","title":"Manage"},{"id":"list-W","title":"Movie Wishlist"},{"id":"list-G","title":"Groceries"},
+            {"id":"list-U","title":"University"},{"id":"list-P","title":"Projects"}]}"""))
+        listOf("M", "U", "P").forEach { transport.enqueue("/lists/list-$it/tasks?", GoogleTasksHttpResponse(304, "")) }
+        val r2 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        assertEquals(0, r2.tasksUpserted)
+        assertFalse(transport.requests.any { "/lists/list-W/" in it || "/lists/list-G/" in it })
+        assertEquals(setOf("list-M", "list-U", "list-P"), store.dao.googleTaskLists().map { it.externalListId }.toSet())
+        // Reading straight from Room again (as after an app restart) yields the same three columns.
+        assertEquals(expected, columns())
+        assertEquals(listOf("s-old"), store.dao.sessions().map { it.id })
+    }
+
+    private class ScriptedTransport : GoogleTasksTransport {
+        val requests = mutableListOf<String>()
+        private val responses = linkedMapOf<String, MutableList<GoogleTasksHttpResponse>>()
+        fun enqueue(match: String, vararg res: GoogleTasksHttpResponse) { responses.getOrPut(match) { mutableListOf() }.addAll(res) }
+        override suspend fun get(url: String, headers: Map<String, String>): GoogleTasksHttpResponse {
+            requests += url
+            val key = responses.keys.firstOrNull { url.contains(it) && responses[it]!!.isNotEmpty() }
+                ?: return GoogleTasksHttpResponse(500, "unexpected request")
+            return responses[key]!!.removeAt(0)
+        }
     }
 
     private class FakeTransport(private val map: Map<String, GoogleTasksHttpResponse>) : GoogleTasksTransport {

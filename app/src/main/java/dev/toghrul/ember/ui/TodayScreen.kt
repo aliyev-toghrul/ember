@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import dev.toghrul.ember.data.EmberState
 import dev.toghrul.ember.data.androidClock
 import dev.toghrul.ember.domain.*
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,14 +33,20 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
     addTask: () -> Unit, settings: () -> Unit, complete: (String, Boolean) -> Unit,
     usage: UsagePanelState? = null, refreshUsage: () -> Unit = {}, setupUsage: () -> Unit = {},
     coreReadFailed: Boolean = false, retryCore: () -> Unit = {},calendar:(()->Unit)?=null,openUsageDay:(()->Unit)?=null,
-    openAnalytics: (() -> Unit)? = null, openPlanner: (() -> Unit)? = null, openReading: (() -> Unit)? = null) {
-    val tasks = state.tasks.filter { !it.archived }
+    openAnalytics: (() -> Unit)? = null, openPlanner: (() -> Unit)? = null, openReading: (() -> Unit)? = null, logReadingPage: ((ReadingGoalRecord, Int) -> Unit)? = null,
+    onSyncGoogleTasks: (() -> Unit)? = null, syncingGoogleTasks: Boolean = false) {
+    // Homepage tasks: the three allowlisted columns, plus local tasks that fit no column. Unapproved Google lists never appear.
+    val columns = homepageTaskColumns(state.tasks, state.googleTaskLists, state.categories)
+    val otherLocal = homepageOtherLocalTasks(state.tasks, state.categories)
+    val tasks = columns.flatMap { it.tasks } + otherLocal
+    val activeTasks = state.tasks.filter { !it.archived }
     val continuing = tasks.filter { task -> currentNextStep(task.id, state.nextSteps) != null || state.growth.outcomes.any { it.taskId == task.id && it.activeSlot == 1 } || state.growth.work.any { w -> w.savedAtMs != null && state.sessions.any { it.id == w.sessionId && it.taskId == task.id } } }
         .sortedByDescending { task -> state.sessions.filter { it.taskId == task.id }.maxOfOrNull { it.startedAtMs } ?: 0 }.take(2)
-    val due = state.growth.prompts.count { p -> !p.archived && p.nextDate != null && p.nextDate <= state.today.toString() && state.sessions.any { s -> s.id == p.sourceSessionId && tasks.any { it.id == s.taskId } } }
+    val due = state.growth.prompts.count { p -> !p.archived && p.nextDate != null && p.nextDate <= state.today.toString() && state.sessions.any { s -> s.id == p.sourceSessionId && activeTasks.any { it.id == s.taskId } } }
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = maxWidth < 340.dp || fontScale >= 1.5f
+        val sideBySideColumns = maxWidth >= 600.dp && fontScale < 1.5f
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -74,7 +79,7 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                     }
                 }
             }
-            item { ReadingWidget(state, openReading) }
+            item { ReadingWidget(state, openReading, logReadingPage) }
             items(continuing, key = { "continue:${it.id}" }) { task ->
                 val outcome = state.growth.outcomes.firstOrNull { it.taskId == task.id && it.activeSlot == 1 }
                 val milestone = state.growth.milestones.firstOrNull { it.outcomeId == outcome?.id && it.currentSlot == 1 }
@@ -115,6 +120,8 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Tasks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (tasks.isNotEmpty()) Meta("${tasks.count { statistics(it, state.completions, state.today).completedToday }} of ${tasks.size} done", Modifier.padding(end = 8.dp))
+                    if (onSyncGoogleTasks != null) RoundIcon(Lucide.RefreshCw, if (syncingGoogleTasks) "Syncing Google Tasks" else "Sync Google Tasks",
+                        onSyncGoogleTasks, enabled = !syncingGoogleTasks)
                     RoundIcon(Lucide.Plus, "New task", addTask)
                 }
             }
@@ -124,32 +131,71 @@ fun TodayScreen(state: EmberState, openTask: (String) -> Unit, start: (String) -
                     PillButton("Create your first task", addTask, icon = Lucide.Plus, filled = true)
                 }
             }
-            items(tasks, key = { it.id }) { task -> TaskRow(task, state, openTask, start, complete) }
+            if (sideBySideColumns) item(key = "task-columns") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    columns.forEach { column ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TaskColumnHeader(column)
+                            if (column.tasks.isEmpty()) EmptyTaskColumn(column.title)
+                            column.tasks.forEach { task -> TaskRow(task, state, openTask, start, complete, compact = true) }
+                        }
+                    }
+                }
+            } else columns.forEach { column ->
+                item(key = "column:${column.title}") { TaskColumnHeader(column) }
+                if (column.tasks.isEmpty()) item(key = "column-empty:${column.title}") { EmptyTaskColumn(column.title) }
+                items(column.tasks, key = { it.id }) { task -> TaskRow(task, state, openTask, start, complete) }
+            }
+            if (otherLocal.isNotEmpty()) {
+                item(key = "column:other") { TaskColumnHeader(HomepageTaskColumn("Other local tasks", otherLocal)) }
+                items(otherLocal, key = { it.id }) { task -> TaskRow(task, state, openTask, start, complete) }
+            }
             if (usage != null) item { UsageSummary(usage, refreshUsage, setupUsage, openUsageDay) }
         }
     }
 }
 
 @Composable
-private fun TaskRow(task: TaskRecord, state: EmberState, openTask: (String) -> Unit, start: (String) -> Unit, complete: (String, Boolean) -> Unit) {
+private fun TaskColumnHeader(column: HomepageTaskColumn) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Text(column.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Meta("${column.tasks.size}")
+    }
+}
+
+@Composable
+private fun EmptyTaskColumn(title: String) {
+    PlainCard(Modifier.fillMaxWidth()) { Meta("No tasks in $title") }
+}
+
+/** [compact] stacks the actions under the text so a task stays readable in a narrow side-by-side column. */
+@Composable
+private fun TaskRow(task: TaskRecord, state: EmberState, openTask: (String) -> Unit, start: (String) -> Unit, complete: (String, Boolean) -> Unit, compact: Boolean = false) {
     val stats = statistics(task, state.completions, state.today)
     val accent = EmberColors.accent(task.accent)
+    val meta = buildList {
+        add("${stats.current}d streak")
+        if (task.priority != TaskPriority.MEDIUM.value) add(TaskPriority.fromValue(task.priority).name.lowercase().replaceFirstChar { it.uppercase() })
+        if (task.dueDate != null) add("due ${task.dueDate}")
+        if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) add("Google Tasks")
+    }.joinToString(" · ")
+    @Composable fun Actions() {
+        RoundIcon(Lucide.Play, "Focus on ${task.name}", { start(task.id) })
+        RoundIcon(Lucide.Check, if (stats.completedToday) "Undo today for ${task.name}" else "Complete ${task.name} today",
+            { complete(task.id, !stats.completedToday) }, filled = stats.completedToday)
+    }
     PlainCard(Modifier.fillMaxWidth(), onClick = { openTask(task.id) }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (compact) {
+            Text(task.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Meta(meta, maxLinesOne = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { Actions() }
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (LocalDensity.current.fontScale < 1.5f) TaskSymbol(task.icon, accent)
             Column(Modifier.weight(1f)) {
                 Text(task.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = buildList {
-                    add("${stats.current}d streak")
-                    if (task.priority != TaskPriority.MEDIUM.value) add(TaskPriority.fromValue(task.priority).name.lowercase().replaceFirstChar { it.uppercase() })
-                    if (task.dueDate != null) add("due ${task.dueDate}")
-                    if (task.sourceProvider == TaskSourceProvider.GOOGLE_TASKS) add("Google Tasks")
-                }
-                Meta(meta.joinToString(" · "))
+                Meta(meta)
             }
-            RoundIcon(Lucide.Play, "Focus on ${task.name}", { start(task.id) })
-            RoundIcon(Lucide.Check, if (stats.completedToday) "Undo today for ${task.name}" else "Complete ${task.name} today",
-                { complete(task.id, !stats.completedToday) }, filled = stats.completedToday)
+            Actions()
         }
     }
 }
@@ -232,14 +278,19 @@ private fun StreakWidget(state: EmberState, modifier: Modifier, stacked: Boolean
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadingWidget(state: EmberState, openReading: (() -> Unit)?) {
+private fun ReadingWidget(state: EmberState, openReading: (() -> Unit)?, logPage: ((ReadingGoalRecord, Int) -> Unit)? = null) {
     val goal = state.readingGoals.filter { !it.archived && it.finishedAtMs == null }.minByOrNull { it.createdAtMs }
     GlowCard(Hue.Reading, Modifier.fillMaxWidth(), title = "Reading", icon = Lucide.BookOpen, onClick = openReading,
         trailing = { if (goal != null) Meta("${state.readingGoals.count { !it.archived && it.finishedAtMs == null }} active") }) {
         if (goal == null) {
-            Text("Set a finish date for a book and log your page each day", style = MaterialTheme.typography.titleMedium)
-            if (openReading != null) PillButton("Add a book", openReading, icon = Lucide.Plus, filled = true)
+            val first = initialReadingSuggestion(state.readingGoals)
+            Column {
+                Text("${first.title} · ${first.author}", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Meta(READING_ROUTINE_NOTE)
+            }
+            if (openReading != null) PillButton("Start ${first.title}", openReading, icon = Lucide.Plus, filled = true)
         } else {
             val p = remember(goal, state.readingLogs, state.today) { readingProgress(goal, state.readingLogs, state.today) }
             Column {
@@ -249,28 +300,29 @@ private fun ReadingWidget(state: EmberState, openReading: (() -> Unit)?) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DotMatrix("${p.currentPage}", dot = 4.dp)
                 Meta("/ ${goal.totalPages} pages", Modifier.padding(bottom = 2.dp))
-                Spacer(Modifier.weight(1f))
-                Meta(if (p.pagesToday != null) "+${p.pagesToday} today" else "Not logged today", Modifier.padding(bottom = 2.dp),
-                    color = if (p.pagesToday != null) EmberColors.Text else EmberColors.Muted)
             }
             PageBar(readingFraction(goal, p))
-            Meta(readingPlanLine(goal, p))
+            Meta("${continueLine(p)} · $READING_ROUTINE_CUE")
+            if (logPage != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(5, 10).forEach { n -> FilterChip(selected = false, onClick = { logPage(goal, (p.currentPage + n).coerceAtMost(goal.totalPages)) }, label = { Text("+$n pages") }) }
+            }
         }
     }
+}
+
+const val READING_ROUTINE_CUE = "After breakfast"
+const val READING_ROUTINE_NOTE = "After breakfast · PDF / digital book"
+
+/** A gentle place-marker, never a quota. */
+fun continueLine(p: ReadingProgress): String = when {
+    p.finished -> "Finished"
+    p.currentPage == 0 -> "Start at page 1"
+    else -> "Continue from page ${p.currentPage}"
 }
 
 @Composable
 fun PageBar(fraction: Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(EmberColors.Text.copy(alpha = 0.12f))) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(EmberColors.Text))
-    }
-}
-
-fun readingPlanLine(goal: ReadingGoalRecord, p: ReadingProgress): String {
-    val target = LocalDate.parse(goal.targetDate).format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
-    return when {
-        p.finished -> "Finished"
-        p.neededPerDay == null -> "Target date $target has passed · ${p.pagesLeft} pages left"
-        else -> "${p.neededPerDay} pages a day to finish by $target · ${p.daysLeft} ${if (p.daysLeft == 1) "day" else "days"} left"
     }
 }
