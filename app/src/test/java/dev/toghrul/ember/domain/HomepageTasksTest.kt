@@ -17,8 +17,10 @@ class HomepageTasksTest {
     @Test fun allowlistIsExactAndOrdered() {
         assertEquals(listOf("Manage", "University", "Projects"), ALLOWED_GOOGLE_TASK_LISTS)
         assertTrue(isAllowedGoogleTaskListTitle(" Manage "))
-        assertFalse(isAllowedGoogleTaskListTitle("manage")) // Google list titles must match exactly
-        assertFalse(isAllowedGoogleTaskListTitle("Movie Wishlist"))
+        // Lenient on case, punctuation, emoji and spacing; never on the word itself.
+        listOf("manage", "Projects:", "PROJECTS", " 📁 Projects ", "University.").forEach { assertTrue(it, isAllowedGoogleTaskListTitle(it)) }
+        assertEquals("Projects", allowedColumnForListTitle("Projects:"))
+        listOf("Movie Wishlist", "Practice & Projects", "Projects 2", "Uni", "").forEach { assertFalse(it, isAllowedGoogleTaskListTitle(it)) }
     }
 
     @Test fun alwaysThreeColumnsInOrderEvenWhenEmpty() {

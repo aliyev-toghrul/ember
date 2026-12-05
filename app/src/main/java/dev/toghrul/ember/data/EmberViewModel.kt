@@ -390,8 +390,7 @@ class EmberViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val res = withContext(Dispatchers.IO) { GoogleTasksSyncRepository(store).syncReadOnly(accessToken) }
                 if (!silent) notification.value = when (res) {
-                    is GoogleTasksSyncResult.Synced ->
-                        if (res.notModified) "Google Tasks up to date." else "Synced ${res.tasksUpserted} tasks from ${res.listsSynced} lists."
+                    is GoogleTasksSyncResult.Synced -> googleSyncMessage(res)
                     is GoogleTasksSyncResult.MissingCredentials -> res.reason
                     is GoogleTasksSyncResult.Failed -> res.message
                 }

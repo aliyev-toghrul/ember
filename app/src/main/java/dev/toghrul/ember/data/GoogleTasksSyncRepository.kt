@@ -29,8 +29,22 @@ class SingleFlight {
     fun exit() { running.set(false); _active.value = false }
 }
 
+/** Snackbar text for a manual sync; names skipped lists so a misnamed list is easy to spot. */
+fun googleSyncMessage(res: GoogleTasksSyncResult.Synced): String {
+    val main = when {
+        res.listsSynced == 0 -> "No Manage, University or Projects list found in Google Tasks."
+        res.notModified -> "Google Tasks up to date (${res.listsSynced} lists)."
+        else -> "Synced ${res.tasksUpserted} tasks from ${res.listsSynced} lists."
+    }
+    val skipped = res.skippedListTitles
+    if (skipped.isEmpty()) return main
+    val names = skipped.take(4).joinToString(", ") + if (skipped.size > 4) " +${skipped.size - 4} more" else ""
+    return "$main Not synced: $names."
+}
+
 sealed interface GoogleTasksSyncResult {
-    data class Synced(val listsSynced: Int, val tasksUpserted: Int, val notModified: Boolean) : GoogleTasksSyncResult
+    /** [skippedListTitles]: Google lists seen but not synced because they are outside the allowlist. */
+    data class Synced(val listsSynced: Int, val tasksUpserted: Int, val notModified: Boolean, val skippedListTitles: List<String> = emptyList()) : GoogleTasksSyncResult
     data class MissingCredentials(val reason: String) : GoogleTasksSyncResult
     data class Failed(val message: String, val retryable: Boolean) : GoogleTasksSyncResult
 }
@@ -91,13 +105,16 @@ class GoogleTasksSyncRepository(
             is RemotePageResult.Ok -> listsResult.items
         }
         // Allowlist boundary: tasks from any other list are never fetched, stored or shown.
-        val allowedLists = remoteLists.filter { isAllowedGoogleTaskListTitle(it.title) }
+        val (allowedLists, skippedLists) = remoteLists.partition { isAllowedGoogleTaskListTitle(it.title) }
 
         val fetchedByList = linkedMapOf<String, Pair<RemoteTaskList, List<RemoteTask>?>>()
         var allNotModified = allowedLists.isNotEmpty()
         for (list in allowedLists) {
             val cached = existingLists[list.id]
-            when (val tasksRes = client.fetchAllTasks(accessToken, list.id, existingState?.cursorUpdatedMin, cached?.etag)) {
+            // A list not cached yet (new, or just renamed into the allowlist) needs a full fetch: its older tasks
+            // were never stored and an incremental `updatedMin` query would miss them.
+            val updatedMin = if (cached != null) existingState?.cursorUpdatedMin else null
+            when (val tasksRes = client.fetchAllTasks(accessToken, list.id, updatedMin, cached?.etag)) {
                 is RemotePageResult.Error -> {
                     val safeMsg = GoogleTasksApiClient.sanitizeSyncError(tasksRes.message)
                     store.mutate {
@@ -195,6 +212,7 @@ class GoogleTasksSyncRepository(
                 ),
             )
         }
-        return GoogleTasksSyncResult.Synced(allowedLists.size, upsertedCount, allNotModified)
+        return GoogleTasksSyncResult.Synced(allowedLists.size, upsertedCount, allNotModified,
+            skippedLists.map { it.title.trim().take(60) }.filter { it.isNotEmpty() })
     }
 }

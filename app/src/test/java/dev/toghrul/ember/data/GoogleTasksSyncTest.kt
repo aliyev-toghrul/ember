@@ -158,6 +158,36 @@ class GoogleTasksSyncTest {
         assertEquals(listOf("s-old"), store.dao.sessions().map { it.id })
     }
 
+    @Test fun listRenamedIntoAllowlistGetsAFullFetchOfItsOlderTasks() = runBlocking {
+        val transport = ScriptedTransport()
+        // Sync 1: "Practice & Projects" is not allowlisted, so it is skipped and reported.
+        transport.enqueue("/users/@me/lists?maxResults=100", GoogleTasksHttpResponse(200, """{"items":[
+            {"id":"list-M","title":"Manage"},{"id":"list-P","title":"Practice & Projects"}]}"""))
+        transport.enqueue("/lists/list-M/tasks?", GoogleTasksHttpResponse(200, """{"items":[{"id":"m-1","title":"Pay rent"}]}""", etag = "eM"))
+        val repo = GoogleTasksSyncRepository(store, GoogleTasksApiClient(transport, sleepMs = {})) { nowWall }
+        val r1 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        assertEquals(listOf("Practice & Projects"), r1.skippedListTitles)
+        assertTrue(googleSyncMessage(r1).contains("Not synced: Practice & Projects"))
+        assertFalse(transport.requests.any { "/lists/list-P/" in it })
+
+        // Sync 2: the user renamed it to "Projects:". Its old task (last updated long before sync 1) must arrive.
+        nowWall += 60_000L
+        transport.requests.clear()
+        transport.enqueue("/users/@me/lists?maxResults=100", GoogleTasksHttpResponse(200, """{"items":[
+            {"id":"list-M","title":"Manage"},{"id":"list-P","title":"Projects:"}]}"""))
+        transport.enqueue("/lists/list-M/tasks?", GoogleTasksHttpResponse(304, ""))
+        transport.enqueue("/lists/list-P/tasks?", GoogleTasksHttpResponse(200,
+            """{"items":[{"id":"p-1","title":"Ember release","updated":"2026-01-01T00:00:00.000Z"}]}""", etag = "eP"))
+        val r2 = repo.syncReadOnly("test-token") as GoogleTasksSyncResult.Synced
+        assertEquals(2, r2.listsSynced)
+        assertTrue(r2.skippedListTitles.isEmpty())
+        val pRequest = transport.requests.single { "/lists/list-P/tasks?" in it }
+        assertFalse("A newly allowlisted list must be fetched in full", "updatedMin=" in pRequest)
+        assertTrue("Cached lists stay incremental", transport.requests.single { "/lists/list-M/tasks?" in it }.contains("updatedMin="))
+        val columns = homepageTaskColumns(store.dao.tasks(), store.dao.googleTaskLists(), emptyList())
+        assertEquals(listOf(listOf("Pay rent"), emptyList(), listOf("Ember release")), columns.map { c -> c.tasks.map { it.name } })
+    }
+
     private class ScriptedTransport : GoogleTasksTransport {
         val requests = mutableListOf<String>()
         private val responses = linkedMapOf<String, MutableList<GoogleTasksHttpResponse>>()

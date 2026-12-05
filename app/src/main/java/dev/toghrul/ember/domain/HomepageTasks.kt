@@ -3,15 +3,25 @@ package dev.toghrul.ember.domain
 /** The only Google Tasks lists Ember syncs and shows, in homepage column order. */
 val ALLOWED_GOOGLE_TASK_LISTS: List<String> = listOf("Manage", "University", "Projects")
 
-fun isAllowedGoogleTaskListTitle(title: String): Boolean = title.trim() in ALLOWED_GOOGLE_TASK_LISTS
+/** Lowercase, letters/digits/spaces only, single spaces: "Projects:", " projects ", "📁 Projects" all become "projects". */
+private fun normalizeListTitle(title: String): String =
+    title.lowercase().filter { it.isLetterOrDigit() || it.isWhitespace() }.trim().replace(Regex("\\s+"), " ")
+
+/** The homepage column a Google list belongs to, matched leniently on its name; null when not allowlisted. */
+fun allowedColumnForListTitle(title: String): String? {
+    val key = normalizeListTitle(title)
+    return ALLOWED_GOOGLE_TASK_LISTS.firstOrNull { normalizeListTitle(it) == key }
+}
+
+fun isAllowedGoogleTaskListTitle(title: String): Boolean = allowedColumnForListTitle(title) != null
 
 data class HomepageTaskColumn(val title: String, val tasks: List<TaskRecord>)
 
 /** Column title for a Google task, or null when it must not appear (tombstoned, archived, or from a list outside the allowlist). */
 private fun googleColumn(task: TaskRecord, listsById: Map<String, GoogleTaskListRecord>): String? {
     if (task.archived || task.externalDeleted || task.externalHidden) return null
-    val title = listsById[task.externalListId]?.title?.trim() ?: return null
-    return title.takeIf { it in ALLOWED_GOOGLE_TASK_LISTS }
+    val title = listsById[task.externalListId]?.title ?: return null
+    return allowedColumnForListTitle(title)
 }
 
 /** Column title for a local task whose category name matches a column (case-insensitive), else null. */
