@@ -77,3 +77,19 @@ and `local.properties`. Keep versioned Room schemas when changing persistence.
 ### 6. Sibling `e2e/` Preservation
 - Never modify, refactor, or delete `e2e/` during `:app` feature sprints.
 - Run baseline `:app` tests without `--init-script`; run opaque-box E2E verification via `bash e2e/run_e2e.sh`.
+
+### 7. Delivering an APK to the phone (lessons from rc1–rc4)
+- Ship only `./gradlew assemblePreview --offline --no-daemon --max-workers=1` → copy to `dist/Ember-<version>-preview.apk` + `.sha256`.
+  Package `dev.toghrul.ember.next` ("Ember 1.1"), signed with `~/.android/debug.keystore` (SHA-1 `CF:7D:F0:5F:…:74:3F`).
+  The Google OAuth Android client is registered for exactly this package + SHA-1.
+- Never hand over `app-debug.apk` (`dev.toghrul.ember`): Google Tasks fails for every account (code 10). This caused "does not connect" before rc4.
+- Check before delivery: `build-tools/35.0.0/aapt2 dump badging <apk>` (package, versionCode) and `apksigner verify --print-certs <apk>` (SHA-1).
+- Bump `versionCode`/`versionName` in `app/build.gradle.kts` for each delivery so it installs as an Update.
+- The phone gets APKs via Blip: `setsid nohup /usr/bin/blip --file=<apk>`; the user picks the device.
+
+### 8. Test-run lessons
+- `--tests` filters only the task right before it: `./gradlew assembleDebug testDebugUnitTest --tests '*X*'`.
+- Full gate takes ~15 min: run it in the background, never under a short `timeout`.
+- Robolectric Compose render tests: give the window the test size via `RuntimeEnvironment.setQualifiers("w<dp>dp-h<dp>dp-xhdpi")`
+  (no manual `view.measure` to another size), destroy the previous activity before the next render, and drain the main
+  looper with a capped `runOneTask()` loop + `assertTrue(isIdle)` instead of `idleFor` (see `TodayColumnsRenderTest`).

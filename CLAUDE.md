@@ -17,8 +17,8 @@
 
 ## Standard Verification Commands (8GB Host)
 ```bash
-# Android unit/Robolectric tests, lint, and debug APK
-./gradlew testDebugUnitTest lintDebug assembleDebug --offline --no-daemon --max-workers=1
+# Android unit/Robolectric tests, lint, and the phone APK (preview build; see AGENTS.md §7)
+./gradlew testDebugUnitTest lintDebug assemblePreview --offline --no-daemon --max-workers=1
 
 # Python helper tests
 python3 -B -m unittest discover -s scripts/tests -v
