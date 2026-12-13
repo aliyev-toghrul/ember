@@ -7,7 +7,7 @@ ember flame, independent task streaks and a horizontally paged task board.
 
 Current state and evidence: [docs/STATUS.md](docs/STATUS.md).
 
-- First in each checkout: `./scripts/ember-setup --sdk /home/jowker/Projects/ember/.tooling/android-sdk` (reuse existing tools; create checkout-local AVD/config).
+- First in each checkout: `./scripts/ember-setup --sdk <path-to-android-sdk>` (reuse existing tools; create checkout-local AVD/config).
 - Open Studio after setup: `./scripts/ember-studio`.
 - KVM check / selected Pixel5 AVD: `./scripts/ember-emulator check`, then `start`.
 - Keep `start` in the foreground and wait for its verified ownership/boot message. Only the owning checkout can install, launch or stop.
